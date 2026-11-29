@@ -5,17 +5,13 @@ import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
 import { FormStatus } from '../components/ui/FormStatus'
 import { getErrorMessage } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 type RoleFilter = 'all' | UserRole
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
-
 export function AdminDashboardPage() {
   const { user: currentUser, runAuthenticated } = useAuth()
+  const { locale, t, localizeMessage } = useLocale()
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all')
@@ -32,7 +28,7 @@ export function AdminDashboardPage() {
         if (active) setUsers(loadedUsers)
       })
       .catch((loadError: unknown) => {
-        if (active) setError(getErrorMessage(loadError))
+        if (active) setError(localizeMessage(getErrorMessage(loadError)))
       })
       .finally(() => {
         if (active) setIsLoading(false)
@@ -41,7 +37,12 @@ export function AdminDashboardPage() {
     return () => {
       active = false
     }
-  }, [runAuthenticated])
+  }, [localizeMessage, runAuthenticated])
+
+  const dateFormatter = new Intl.DateTimeFormat(
+    locale === 'ru' ? 'ru-RU' : 'en',
+    { year: 'numeric', month: 'short', day: 'numeric' },
+  )
 
   const totals = useMemo(
     () => ({
@@ -80,10 +81,13 @@ export function AdminDashboardPage() {
         ),
       )
       setStatus(
-        `${updatedUser.email} is now ${role === 'admin' ? 'an admin' : 'a user'}.`,
+        t(
+          role === 'admin' ? 'admin.roleChangedAdmin' : 'admin.roleChangedUser',
+          { email: updatedUser.email },
+        ),
       )
     } catch (updateError: unknown) {
-      setError(getErrorMessage(updateError))
+      setError(localizeMessage(getErrorMessage(updateError)))
     } finally {
       setPendingUserId(null)
     }
@@ -91,7 +95,7 @@ export function AdminDashboardPage() {
 
   async function handleDelete(user: ManagedUser) {
     const confirmed = window.confirm(
-      `Delete ${user.email}? This permanently removes their account and sessions.`,
+      t('admin.deleteConfirm', { email: user.email }),
     )
     if (!confirmed) return
 
@@ -106,9 +110,9 @@ export function AdminDashboardPage() {
       setUsers((currentUsers) =>
         currentUsers.filter((candidate) => candidate.id !== user.id),
       )
-      setStatus(`${user.email} was deleted.`)
+      setStatus(t('admin.deleted', { email: user.email }))
     } catch (deleteError: unknown) {
-      setError(getErrorMessage(deleteError))
+      setError(localizeMessage(getErrorMessage(deleteError)))
     } finally {
       setPendingUserId(null)
     }
@@ -121,27 +125,27 @@ export function AdminDashboardPage() {
       <div className="admin-content">
         <section className="admin-intro">
           <div>
-            <p className="eyebrow">Administration</p>
-            <h1>User dashboard</h1>
-            <p>Review access, verification status, and account roles.</p>
+            <p className="eyebrow">{t('admin.eyebrow')}</p>
+            <h1>{t('admin.title')}</h1>
+            <p>{t('admin.description')}</p>
           </div>
           <div className="admin-current-user">
-            <span>Signed in as</span>
+            <span>{t('admin.signedInAs')}</span>
             <strong>{currentUser?.email}</strong>
           </div>
         </section>
 
-        <section className="admin-stats" aria-label="User summary">
+        <section className="admin-stats" aria-label={t('admin.summary')}>
           <article className="stat-card">
-            <span>Total users</span>
+            <span>{t('admin.totalUsers')}</span>
             <strong>{isLoading ? '—' : totals.users}</strong>
           </article>
           <article className="stat-card">
-            <span>Admins</span>
+            <span>{t('admin.admins')}</span>
             <strong>{isLoading ? '—' : totals.admins}</strong>
           </article>
           <article className="stat-card">
-            <span>Awaiting verification</span>
+            <span>{t('admin.awaitingVerification')}</span>
             <strong>{isLoading ? '—' : totals.unverified}</strong>
           </article>
         </section>
@@ -149,30 +153,30 @@ export function AdminDashboardPage() {
         <section className="users-panel" aria-labelledby="users-heading">
           <div className="users-panel-heading">
             <div>
-              <p className="eyebrow">Directory</p>
-              <h2 id="users-heading">All users</h2>
+              <p className="eyebrow">{t('admin.directory')}</p>
+              <h2 id="users-heading">{t('admin.allUsers')}</h2>
             </div>
             <div className="user-filters">
               <label className="search-field">
-                <span className="sr-only">Search users by email</span>
+                <span className="sr-only">{t('admin.searchLabel')}</span>
                 <input
                   type="search"
-                  placeholder="Search by email"
+                  placeholder={t('admin.searchPlaceholder')}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
               <label>
-                <span className="sr-only">Filter users by role</span>
+                <span className="sr-only">{t('admin.filterLabel')}</span>
                 <select
                   value={roleFilter}
                   onChange={(event) =>
                     setRoleFilter(event.target.value as RoleFilter)
                   }
                 >
-                  <option value="all">All roles</option>
-                  <option value="admin">Admins</option>
-                  <option value="user">Users</option>
+                  <option value="all">{t('admin.allRoles')}</option>
+                  <option value="admin">{t('admin.admins')}</option>
+                  <option value="user">{t('admin.users')}</option>
                 </select>
               </label>
             </div>
@@ -184,24 +188,24 @@ export function AdminDashboardPage() {
           {isLoading ? (
             <div className="table-state" role="status">
               <span className="spinner" aria-hidden="true" />
-              Loading users…
+              {t('admin.loading')}
             </div>
           ) : visibleUsers.length === 0 ? (
             <div className="table-state">
-              <strong>No users found</strong>
-              <span>Try changing your search or role filter.</span>
+              <strong>{t('admin.noneFound')}</strong>
+              <span>{t('admin.changeFilter')}</span>
             </div>
           ) : (
             <div className="users-table-wrap">
               <table className="users-table">
                 <thead>
                   <tr>
-                    <th scope="col">User</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Joined</th>
-                    <th scope="col">Role</th>
+                    <th scope="col">{t('admin.user')}</th>
+                    <th scope="col">{t('admin.status')}</th>
+                    <th scope="col">{t('admin.joined')}</th>
+                    <th scope="col">{t('admin.role')}</th>
                     <th scope="col">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t('admin.actions')}</span>
                     </th>
                   </tr>
                 </thead>
@@ -219,7 +223,7 @@ export function AdminDashboardPage() {
                             </span>
                             <span>
                               <strong>{user.email}</strong>
-                              {isCurrentUser && <small>You</small>}
+                              {isCurrentUser && <small>{t('admin.you')}</small>}
                             </span>
                           </div>
                         </td>
@@ -229,7 +233,9 @@ export function AdminDashboardPage() {
                               user.emailVerified ? 'verified' : 'unverified'
                             }`}
                           >
-                            {user.emailVerified ? 'Verified' : 'Unverified'}
+                            {user.emailVerified
+                              ? t('admin.verified')
+                              : t('admin.unverified')}
                           </span>
                         </td>
                         <td>
@@ -238,7 +244,9 @@ export function AdminDashboardPage() {
                         <td>
                           <select
                             className="role-select"
-                            aria-label={`Role for ${user.email}`}
+                            aria-label={t('admin.roleFor', {
+                              email: user.email,
+                            })}
                             value={user.role}
                             disabled={isCurrentUser || isPending}
                             onChange={(event) =>
@@ -248,8 +256,8 @@ export function AdminDashboardPage() {
                               )
                             }
                           >
-                            <option value="user">User</option>
-                            <option value="admin">Admin</option>
+                            <option value="user">{t('admin.user')}</option>
+                            <option value="admin">{t('admin.admin')}</option>
                           </select>
                         </td>
                         <td className="user-actions-cell">
@@ -257,15 +265,17 @@ export function AdminDashboardPage() {
                             className="delete-user-button"
                             type="button"
                             disabled={isCurrentUser || isPending}
-                            aria-label={`Delete ${user.email}`}
+                            aria-label={t('admin.deleteLabel', {
+                              email: user.email,
+                            })}
                             title={
                               isCurrentUser
-                                ? 'You cannot delete your own account'
-                                : `Delete ${user.email}`
+                                ? t('admin.cannotDeleteSelf')
+                                : t('admin.deleteLabel', { email: user.email })
                             }
                             onClick={() => void handleDelete(user)}
                           >
-                            {isPending ? 'Working…' : 'Delete'}
+                            {isPending ? t('admin.working') : t('admin.delete')}
                           </button>
                         </td>
                       </tr>

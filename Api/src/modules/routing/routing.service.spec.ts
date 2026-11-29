@@ -4,6 +4,8 @@ import {
   GatewayTimeoutException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Repository } from 'typeorm';
+import { SavedRoute } from './entities/saved-route.entity.js';
 import { RoutingService } from './routing.service.js';
 
 const valhallaResponse = {
@@ -28,7 +30,9 @@ const valhallaResponse = {
   },
 };
 
-function createService(): RoutingService {
+function createService(
+  savedRoutesRepository = {} as Repository<SavedRoute>,
+): RoutingService {
   const configService = {
     getOrThrow: vi.fn((key: string) => {
       if (key === 'VALHALLA_URL') return 'http://valhalla:8002/';
@@ -37,7 +41,7 @@ function createService(): RoutingService {
     }),
   } as unknown as ConfigService;
 
-  return new RoutingService(configService);
+  return new RoutingService(configService, savedRoutesRepository);
 }
 
 describe('RoutingService', () => {
@@ -134,6 +138,81 @@ describe('RoutingService', () => {
       '<trkpt lat="0.000001" lon="-0.000001"></trkpt>',
     );
     expect(exportedRoute.content).toContain('<type>cycling</type>');
+  });
+
+  it('saves a planned route for the authenticated user', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response(JSON.stringify(valhallaResponse), { status: 200 }),
+        ),
+    );
+    const savedRoute = {
+      id: 'bed3c42f-e536-49dd-990d-72ae2b5eb642',
+      userId: 'user-1',
+      name: 'Morning ride',
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      distanceMeters: 5420,
+      durationSeconds: 1180,
+      encodedPolylines: ['??A@'],
+      createdAt: new Date('2026-11-29T08:00:00.000Z'),
+    } as SavedRoute;
+    const createRoute = vi.fn((route: SavedRoute) => route);
+    const saveRoute = vi.fn().mockResolvedValue(savedRoute);
+    const repository = {
+      create: createRoute,
+      save: saveRoute,
+    } as unknown as Repository<SavedRoute>;
+
+    const result = await createService(repository).saveRoute('user-1', {
+      name: 'Morning ride',
+      locations: savedRoute.locations,
+    });
+
+    expect(createRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        name: 'Morning ride',
+        distanceMeters: 5420,
+        durationSeconds: 1180,
+        encodedPolylines: ['??A@'],
+      }),
+    );
+    expect(result).toEqual({
+      id: savedRoute.id,
+      name: 'Morning ride',
+      distanceMeters: 5420,
+      durationSeconds: 1180,
+      waypointCount: 2,
+      createdAt: savedRoute.createdAt,
+    });
+  });
+
+  it('scopes saved route queries to the authenticated user', async () => {
+    const findRoutes = vi.fn().mockResolvedValue([]);
+    const deleteRoutes = vi.fn().mockResolvedValue({ affected: 1 });
+    const repository = {
+      find: findRoutes,
+      delete: deleteRoutes,
+    } as unknown as Repository<SavedRoute>;
+    const service = createService(repository);
+
+    await service.listSavedRoutes('user-1');
+    await service.deleteSavedRoute('user-1', 'route-1');
+
+    expect(findRoutes).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      order: { createdAt: 'DESC' },
+    });
+    expect(deleteRoutes).toHaveBeenCalledWith({
+      id: 'route-1',
+      userId: 'user-1',
+    });
   });
 
   it('rejects an invalid route shape during GPX export', async () => {

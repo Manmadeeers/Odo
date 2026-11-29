@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useLocale } from '../../i18n/useLocale'
+import { LanguageToggle } from '../ui/LanguageToggle'
 import { ThemeToggle } from '../ui/ThemeToggle'
 
 interface AuthLayoutProps {
@@ -17,25 +19,25 @@ export function AuthLayout({
   children,
   footer,
 }: AuthLayoutProps) {
+  const { t } = useLocale()
+
   return (
     <main className="auth-layout">
-      <div className="auth-theme-toggle">
+      <div className="auth-preferences">
+        <LanguageToggle />
         <ThemeToggle />
       </div>
-      <section className="auth-story" aria-label="About Odo">
-        <Link className="brand" to="/" aria-label="Odo home">
+      <section className="auth-story" aria-label={t('common.aboutOdo')}>
+        <Link className="brand" to="/" aria-label={t('common.odoHome')}>
           <span className="brand-mark" aria-hidden="true">
             O
           </span>
           <span>Odo</span>
         </Link>
         <div className="story-copy">
-          <p className="story-kicker">Ride. Remember. Repeat.</p>
-          <h2>Every kilometre tells part of your story.</h2>
-          <p>
-            Keep your cycling life together—from everyday commutes to the
-            roads you will remember for years.
-          </p>
+          <p className="story-kicker">{t('common.storyKicker')}</p>
+          <h2>{t('common.storyTitle')}</h2>
+          <p>{t('common.storyDescription')}</p>
         </div>
         <div className="road-line" aria-hidden="true" />
       </section>

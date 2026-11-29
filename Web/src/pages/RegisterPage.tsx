@@ -7,9 +7,11 @@ import { FormStatus } from '../components/ui/FormStatus'
 import { PasswordField } from '../components/ui/PasswordField'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const { t, localizeMessage } = useLocale()
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -22,7 +24,7 @@ export function RegisterPage() {
     const password = getFormString(formData, 'password')
 
     if (password !== getFormString(formData, 'confirmPassword')) {
-      setError('Passwords do not match')
+      setError(t('register.passwordMismatch'))
       return
     }
 
@@ -34,7 +36,7 @@ export function RegisterPage() {
         state: { email, message: response.message },
       })
     } catch (submissionError: unknown) {
-      setError(getErrorMessage(submissionError))
+      setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
     }
@@ -42,12 +44,12 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      eyebrow="Join the ride"
-      title="Create your account"
-      description="Start building a record of every road, route, and milestone."
+      eyebrow={t('register.eyebrow')}
+      title={t('register.title')}
+      description={t('register.description')}
       footer={
         <p>
-          Already have an account? <Link to="/login">Sign in</Link>
+          {t('register.existing')} <Link to="/login">{t('login.signIn')}</Link>
         </p>
       }
     >
@@ -55,23 +57,23 @@ export function RegisterPage() {
 
       <form className="auth-form" onSubmit={handleSubmit}>
         <FormField
-          label="Email address"
+          label={t('common.email')}
           name="email"
           type="email"
           autoComplete="email"
           required
         />
         <PasswordField
-          label="Password"
+          label={t('common.password')}
           name="password"
           autoComplete="new-password"
           minLength={12}
           maxLength={128}
-          hint="Use at least 12 characters."
+          hint={t('common.passwordHint')}
           required
         />
         <PasswordField
-          label="Confirm password"
+          label={t('register.confirmPassword')}
           name="confirmPassword"
           autoComplete="new-password"
           minLength={12}
@@ -80,9 +82,9 @@ export function RegisterPage() {
         />
         <SubmitButton
           isSubmitting={isSubmitting}
-          submittingLabel="Creating account…"
+          submittingLabel={t('register.creating')}
         >
-          Create account
+          {t('register.create')}
         </SubmitButton>
       </form>
     </AuthLayout>

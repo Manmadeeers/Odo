@@ -4,10 +4,12 @@ import { authApi } from '../api/auth-api'
 import { AuthLayout } from '../components/auth/AuthLayout'
 import { FormStatus } from '../components/ui/FormStatus'
 import { getErrorMessage } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 type ConfirmationState = 'confirming' | 'confirmed' | 'failed'
 
 export function ConfirmEmailPage() {
+  const { t, localizeMessage } = useLocale()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const requestedRef = useRef(false)
@@ -16,8 +18,8 @@ export function ConfirmEmailPage() {
   )
   const [message, setMessage] = useState(
     token
-      ? 'Confirming your email address…'
-      : 'This verification link is missing its token.',
+      ? t('confirmEmail.confirmingMessage')
+      : t('confirmEmail.missingToken'),
   )
 
   useEffect(() => {
@@ -30,32 +32,32 @@ export function ConfirmEmailPage() {
       .confirmEmail(token)
       .then((response) => {
         setState('confirmed')
-        setMessage(response.message)
+        setMessage(localizeMessage(response.message))
       })
       .catch((error: unknown) => {
         setState('failed')
-        setMessage(getErrorMessage(error))
+        setMessage(localizeMessage(getErrorMessage(error)))
       })
-  }, [token])
+  }, [localizeMessage, token])
 
   return (
     <AuthLayout
-      eyebrow="Email verification"
+      eyebrow={t('confirmEmail.eyebrow')}
       title={
         state === 'confirmed'
-          ? 'You are verified'
+          ? t('confirmEmail.verifiedTitle')
           : state === 'failed'
-            ? 'This link did not work'
-            : 'Confirming your email'
+            ? t('confirmEmail.failedTitle')
+            : t('confirmEmail.confirmingTitle')
       }
-      description="A verified email keeps your account secure and recoverable."
+      description={t('confirmEmail.description')}
       footer={
         state === 'confirmed' ? (
           <Link className="button button-primary" to="/login">
-            Continue to sign in
+            {t('confirmEmail.continue')}
           </Link>
         ) : (
-          <Link to="/check-email">Request another verification email</Link>
+          <Link to="/check-email">{t('confirmEmail.requestAgain')}</Link>
         )
       }
     >

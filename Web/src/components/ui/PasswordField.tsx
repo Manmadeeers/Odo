@@ -1,7 +1,10 @@
 import { useState, type InputHTMLAttributes } from 'react'
+import { useLocale } from '../../i18n/useLocale'
 
-interface PasswordFieldProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+interface PasswordFieldProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type'
+> {
   label: string
   hint?: string
 }
@@ -14,6 +17,7 @@ export function PasswordField({
   ...inputProps
 }: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false)
+  const { t } = useLocale()
   const inputId = id ?? name
   const hintId = hint && inputId ? `${inputId}-hint` : undefined
 
@@ -32,10 +36,10 @@ export function PasswordField({
           type="button"
           className="visibility-toggle"
           disabled={inputProps.disabled}
-          aria-label={`${isVisible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-label={`${t(isVisible ? 'common.hide' : 'common.show')} ${label.toLowerCase()}`}
           onClick={() => setIsVisible((visible) => !visible)}
         >
-          {isVisible ? 'Hide' : 'Show'}
+          {t(isVisible ? 'common.hide' : 'common.show')}
         </button>
       </div>
       {hint && (

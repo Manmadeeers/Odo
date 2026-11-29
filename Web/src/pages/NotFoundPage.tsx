@@ -1,15 +1,18 @@
 import { Link } from 'react-router'
 import { AuthLayout } from '../components/auth/AuthLayout'
+import { useLocale } from '../i18n/useLocale'
 
 export function NotFoundPage() {
+  const { t } = useLocale()
+
   return (
     <AuthLayout
       eyebrow="404"
-      title="This road goes nowhere"
-      description="The page you were looking for has moved or never existed."
+      title={t('notFound.title')}
+      description={t('notFound.description')}
       footer={
         <Link className="button button-primary" to="/">
-          Return to Odo
+          {t('notFound.return')}
         </Link>
       }
     >

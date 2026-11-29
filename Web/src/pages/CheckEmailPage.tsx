@@ -6,6 +6,7 @@ import { FormField } from '../components/ui/FormField'
 import { FormStatus } from '../components/ui/FormStatus'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 interface CheckEmailLocationState {
   email?: string
@@ -13,6 +14,7 @@ interface CheckEmailLocationState {
 }
 
 export function CheckEmailPage() {
+  const { t, localizeMessage } = useLocale()
   const location = useLocation()
   const state = location.state as CheckEmailLocationState | null
   const [status, setStatus] = useState<string | null>(state?.message ?? null)
@@ -29,9 +31,9 @@ export function CheckEmailPage() {
       const response = await authApi.resendVerificationEmail(
         getFormString(new FormData(event.currentTarget), 'email').trim(),
       )
-      setStatus(response.message)
+      setStatus(localizeMessage(response.message))
     } catch (submissionError: unknown) {
-      setError(getErrorMessage(submissionError))
+      setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
     }
@@ -39,17 +41,19 @@ export function CheckEmailPage() {
 
   return (
     <AuthLayout
-      eyebrow="One more step"
-      title="Check your email"
-      description="Open the verification link we sent you, then return to sign in."
-      footer={<Link to="/login">Back to sign in</Link>}
+      eyebrow={t('checkEmail.eyebrow')}
+      title={t('checkEmail.title')}
+      description={t('checkEmail.description')}
+      footer={<Link to="/login">{t('common.backToSignIn')}</Link>}
     >
-      {status && <FormStatus tone="success">{status}</FormStatus>}
+      {status && (
+        <FormStatus tone="success">{localizeMessage(status)}</FormStatus>
+      )}
       {error && <FormStatus tone="error">{error}</FormStatus>}
 
       <form className="auth-form" onSubmit={handleSubmit}>
         <FormField
-          label="Email address"
+          label={t('common.email')}
           name="email"
           type="email"
           autoComplete="email"
@@ -58,9 +62,9 @@ export function CheckEmailPage() {
         />
         <SubmitButton
           isSubmitting={isSubmitting}
-          submittingLabel="Sending…"
+          submittingLabel={t('checkEmail.sending')}
         >
-          Resend verification email
+          {t('checkEmail.resend')}
         </SubmitButton>
       </form>
     </AuthLayout>

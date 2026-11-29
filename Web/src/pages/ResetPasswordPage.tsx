@@ -6,13 +6,15 @@ import { FormStatus } from '../components/ui/FormStatus'
 import { PasswordField } from '../components/ui/PasswordField'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 export function ResetPasswordPage() {
+  const { t, localizeMessage } = useLocale()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(
-    token ? null : 'This password reset link is missing its token.',
+    token ? null : t('reset.missingToken'),
   )
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -27,17 +29,17 @@ export function ResetPasswordPage() {
     const password = getFormString(formData, 'password')
 
     if (password !== getFormString(formData, 'confirmPassword')) {
-      setError('Passwords do not match')
+      setError(t('register.passwordMismatch'))
       return
     }
 
     setIsSubmitting(true)
     try {
       const response = await authApi.resetPassword(token, password)
-      setStatus(response.message)
+      setStatus(localizeMessage(response.message))
       form.reset()
     } catch (submissionError: unknown) {
-      setError(getErrorMessage(submissionError))
+      setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
     }
@@ -45,10 +47,10 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      eyebrow="Choose a new password"
-      title="Secure your account"
-      description="Your new password will sign out any other active sessions."
-      footer={<Link to="/login">Back to sign in</Link>}
+      eyebrow={t('reset.eyebrow')}
+      title={t('reset.title')}
+      description={t('reset.description')}
+      footer={<Link to="/login">{t('common.backToSignIn')}</Link>}
     >
       {status && <FormStatus tone="success">{status}</FormStatus>}
       {error && <FormStatus tone="error">{error}</FormStatus>}
@@ -56,17 +58,17 @@ export function ResetPasswordPage() {
       {!status && (
         <form className="auth-form" onSubmit={handleSubmit}>
           <PasswordField
-            label="New password"
+            label={t('reset.newPassword')}
             name="password"
             autoComplete="new-password"
             minLength={12}
             maxLength={128}
-            hint="Use at least 12 characters."
+            hint={t('common.passwordHint')}
             required
             disabled={!token}
           />
           <PasswordField
-            label="Confirm new password"
+            label={t('reset.confirmPassword')}
             name="confirmPassword"
             autoComplete="new-password"
             minLength={12}
@@ -76,10 +78,10 @@ export function ResetPasswordPage() {
           />
           <SubmitButton
             isSubmitting={isSubmitting}
-            submittingLabel="Updating password…"
+            submittingLabel={t('reset.updating')}
             disabled={!token}
           >
-            Update password
+            {t('reset.update')}
           </SubmitButton>
         </form>
       )}

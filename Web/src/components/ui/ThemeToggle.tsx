@@ -1,16 +1,18 @@
 import { useTheme } from '../../theme/useTheme'
+import { useLocale } from '../../i18n/useLocale'
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
+  const { t } = useLocale()
   const isDark = theme === 'dark'
-  const nextTheme = isDark ? 'light' : 'dark'
+  const label = t(isDark ? 'theme.switchLight' : 'theme.switchDark')
 
   return (
     <button
       className="theme-toggle"
       type="button"
-      aria-label={`Switch to ${nextTheme} theme`}
-      title={`Switch to ${nextTheme} theme`}
+      aria-label={label}
+      title={label}
       onClick={toggleTheme}
     >
       <span className="theme-toggle-icon" aria-hidden="true">
@@ -25,7 +27,6 @@ export function ThemeToggle() {
           </svg>
         )}
       </span>
-      <span>{isDark ? 'Light' : 'Dark'} mode</span>
     </button>
   )
 }

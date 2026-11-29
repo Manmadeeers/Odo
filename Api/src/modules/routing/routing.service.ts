@@ -3,12 +3,21 @@ import {
   BadRequestException,
   GatewayTimeoutException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import { z } from 'zod';
 import type { CreateRouteDto } from './dto/create-route.dto.js';
 import type { ExportRouteDto } from './dto/export-route.dto.js';
-import type { GpxRouteExport, RoutePreview } from './routing.types.js';
+import type { SaveRouteDto } from './dto/save-route.dto.js';
+import { SavedRoute } from './entities/saved-route.entity.js';
+import type {
+  GpxRouteExport,
+  RoutePreview,
+  SavedRouteSummary,
+} from './routing.types.js';
 
 const valhallaManeuverSchema = z.object({
   instruction: z.string(),
@@ -42,11 +51,70 @@ export class RoutingService {
   private readonly valhallaUrl: string;
   private readonly timeoutMs: number;
 
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    @InjectRepository(SavedRoute)
+    private readonly savedRoutesRepository: Repository<SavedRoute>,
+  ) {
     this.valhallaUrl = configService
       .getOrThrow<string>('VALHALLA_URL')
       .replace(/\/$/, '');
     this.timeoutMs = configService.getOrThrow<number>('VALHALLA_TIMEOUT_MS');
+  }
+
+  async listSavedRoutes(userId: string): Promise<SavedRouteSummary[]> {
+    const routes = await this.savedRoutesRepository.find({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+    });
+
+    return routes.map((route) => this.toSavedRouteSummary(route));
+  }
+
+  async saveRoute(
+    userId: string,
+    input: SaveRouteDto,
+  ): Promise<SavedRouteSummary> {
+    const preview = await this.createPreview(input);
+    const route = await this.savedRoutesRepository.save(
+      this.savedRoutesRepository.create({
+        userId,
+        name: input.name,
+        locations: input.locations,
+        distanceMeters: preview.distanceMeters,
+        durationSeconds: preview.durationSeconds,
+        encodedPolylines: preview.legs.map((leg) => leg.encodedPolyline),
+      }),
+    );
+
+    return this.toSavedRouteSummary(route);
+  }
+
+  async deleteSavedRoute(userId: string, routeId: string): Promise<void> {
+    const result = await this.savedRoutesRepository.delete({
+      id: routeId,
+      userId,
+    });
+
+    if (!result.affected) {
+      throw new NotFoundException('Saved route not found');
+    }
+  }
+
+  async createSavedGpxExport(
+    userId: string,
+    routeId: string,
+  ): Promise<GpxRouteExport> {
+    const route = await this.savedRoutesRepository.findOneBy({
+      id: routeId,
+      userId,
+    });
+
+    if (!route) {
+      throw new NotFoundException('Saved route not found');
+    }
+
+    return this.createGpxFromPolylines(route.name, route.encodedPolylines);
   }
 
   async createPreview(input: CreateRouteDto): Promise<RoutePreview> {
@@ -116,11 +184,21 @@ export class RoutingService {
 
   async createGpxExport(input: ExportRouteDto): Promise<GpxRouteExport> {
     const route = await this.createPreview(input);
+    return this.createGpxFromPolylines(
+      input.name,
+      route.legs.map((leg) => leg.encodedPolyline),
+    );
+  }
+
+  private createGpxFromPolylines(
+    name: string,
+    encodedPolylines: string[],
+  ): GpxRouteExport {
     let trackSegments: Array<Array<{ lat: number; lon: number }>>;
 
     try {
-      trackSegments = route.legs.map((leg) =>
-        this.decodePolyline6(leg.encodedPolyline),
+      trackSegments = encodedPolylines.map((polyline) =>
+        this.decodePolyline6(polyline),
       );
     } catch {
       throw new BadGatewayException(
@@ -129,9 +207,9 @@ export class RoutingService {
     }
 
     return {
-      content: this.buildGpx(input.name, trackSegments),
+      content: this.buildGpx(name, trackSegments),
       contentType: 'application/gpx+xml; charset=utf-8',
-      filename: this.createGpxFilename(input.name),
+      filename: this.createGpxFilename(name),
     };
   }
 
@@ -260,5 +338,16 @@ ${segments}
       }
     }
     return 'A bicycle route could not be calculated for these locations';
+  }
+
+  private toSavedRouteSummary(route: SavedRoute): SavedRouteSummary {
+    return {
+      id: route.id,
+      name: route.name,
+      distanceMeters: route.distanceMeters,
+      durationSeconds: route.durationSeconds,
+      waypointCount: route.locations.length,
+      createdAt: route.createdAt,
+    };
   }
 }

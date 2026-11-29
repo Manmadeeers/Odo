@@ -4,17 +4,20 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import 'leaflet/dist/leaflet.css'
 import { AuthProvider } from './auth/AuthContext'
+import { LocaleProvider } from './i18n/LocaleProvider'
 import { ThemeProvider } from './theme/ThemeProvider'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </BrowserRouter>
+      <LocaleProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </BrowserRouter>
+      </LocaleProvider>
     </ThemeProvider>
   </StrictMode>,
 )
