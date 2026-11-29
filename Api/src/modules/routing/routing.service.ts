@@ -12,11 +12,13 @@ import { z } from 'zod';
 import type { CreateRouteDto } from './dto/create-route.dto.js';
 import type { ExportRouteDto } from './dto/export-route.dto.js';
 import type { SaveRouteDto } from './dto/save-route.dto.js';
+import type { ShareRouteDto } from './dto/share-route.dto.js';
 import { SavedRoute } from './entities/saved-route.entity.js';
 import type {
   GpxRouteExport,
   RoutePreview,
   SavedRouteSummary,
+  SocialRouteSummary,
 } from './routing.types.js';
 
 const valhallaManeuverSchema = z.object({
@@ -84,10 +86,57 @@ export class RoutingService {
         distanceMeters: preview.distanceMeters,
         durationSeconds: preview.durationSeconds,
         encodedPolylines: preview.legs.map((leg) => leg.encodedPolyline),
+        isShared: false,
+        sharedAt: null,
       }),
     );
 
     return this.toSavedRouteSummary(route);
+  }
+
+  async setRouteSharing(
+    userId: string,
+    routeId: string,
+    input: ShareRouteDto,
+  ): Promise<SavedRouteSummary> {
+    const route = await this.savedRoutesRepository.findOneBy({
+      id: routeId,
+      userId,
+    });
+
+    if (!route) {
+      throw new NotFoundException('Saved route not found');
+    }
+
+    route.isShared = input.isShared;
+    route.sharedAt = input.isShared ? new Date() : null;
+    return this.toSavedRouteSummary(
+      await this.savedRoutesRepository.save(route),
+    );
+  }
+
+  async listSocialRoutes(userId: string): Promise<SocialRouteSummary[]> {
+    const routes = await this.savedRoutesRepository.find({
+      where: { isShared: true },
+      relations: { user: true },
+      order: { sharedAt: 'DESC' },
+    });
+
+    return routes.flatMap((route) => {
+      if (!route.sharedAt) return [];
+      return [
+        {
+          id: route.id,
+          name: route.name,
+          distanceMeters: route.distanceMeters,
+          durationSeconds: route.durationSeconds,
+          waypointCount: route.locations.length,
+          sharedAt: route.sharedAt,
+          authorName: this.toDisplayName(route.user.email),
+          isOwn: route.userId === userId,
+        },
+      ];
+    });
   }
 
   async deleteSavedRoute(userId: string, routeId: string): Promise<void> {
@@ -112,6 +161,19 @@ export class RoutingService {
 
     if (!route) {
       throw new NotFoundException('Saved route not found');
+    }
+
+    return this.createGpxFromPolylines(route.name, route.encodedPolylines);
+  }
+
+  async createSocialGpxExport(routeId: string): Promise<GpxRouteExport> {
+    const route = await this.savedRoutesRepository.findOneBy({
+      id: routeId,
+      isShared: true,
+    });
+
+    if (!route) {
+      throw new NotFoundException('Shared route not found');
     }
 
     return this.createGpxFromPolylines(route.name, route.encodedPolylines);
@@ -348,6 +410,12 @@ ${segments}
       durationSeconds: route.durationSeconds,
       waypointCount: route.locations.length,
       createdAt: route.createdAt,
+      isShared: route.isShared ?? false,
+      sharedAt: route.sharedAt ?? null,
     };
+  }
+
+  private toDisplayName(email: string): string {
+    return email.split('@')[0] || 'Odo rider';
   }
 }

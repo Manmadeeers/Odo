@@ -39,4 +39,17 @@ export interface SavedRouteSummary {
   durationSeconds: number;
   waypointCount: number;
   createdAt: Date;
+  isShared: boolean;
+  sharedAt: Date | null;
+}
+
+export interface SocialRouteSummary {
+  id: string;
+  name: string;
+  distanceMeters: number;
+  durationSeconds: number;
+  waypointCount: number;
+  sharedAt: Date;
+  authorName: string;
+  isOwn: boolean;
 }

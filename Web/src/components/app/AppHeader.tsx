@@ -38,6 +38,14 @@ export function AppHeader() {
         >
           {t('nav.plan')}
         </NavLink>
+        <NavLink
+          className={({ isActive }) =>
+            `app-navigation-link${isActive ? ' active' : ''}`
+          }
+          to="/social"
+        >
+          {t('nav.social')}
+        </NavLink>
         {user?.role === 'admin' && (
           <NavLink
             className={({ isActive }) =>

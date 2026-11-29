@@ -13,6 +13,9 @@ import type { RouteLocation } from '../routing.types.js';
 
 @Entity({ name: 'saved_routes' })
 @Index('idx_saved_routes_user_created_at', ['userId', 'createdAt'])
+@Index('idx_saved_routes_shared_at', ['sharedAt'], {
+  where: '"is_shared" = true',
+})
 export class SavedRoute {
   @PrimaryGeneratedColumn('uuid', {
     primaryKeyConstraintName: 'pk_saved_routes',
@@ -36,6 +39,12 @@ export class SavedRoute {
 
   @Column({ name: 'encoded_polylines', type: 'jsonb' })
   encodedPolylines!: string[];
+
+  @Column({ name: 'is_shared', type: 'boolean', default: false })
+  isShared!: boolean;
+
+  @Column({ name: 'shared_at', type: 'timestamptz', nullable: true })
+  sharedAt!: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

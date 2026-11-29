@@ -24,6 +24,7 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'Invalid or expired refresh token': 'error.invalidRefreshToken',
   'Current password is incorrect': 'error.currentPassword',
   'Saved route not found': 'error.savedRouteNotFound',
+  'Shared route not found': 'error.sharedRouteNotFound',
   'The routing service is unavailable': 'error.routingUnavailable',
   'The routing service could not respond': 'error.routingFailed',
   'New password must be different from the current password':

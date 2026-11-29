@@ -35,6 +35,19 @@ export interface SavedRoute {
   durationSeconds: number
   waypointCount: number
   createdAt: string
+  isShared: boolean
+  sharedAt: string | null
+}
+
+export interface SocialRoute {
+  id: string
+  name: string
+  distanceMeters: number
+  durationSeconds: number
+  waypointCount: number
+  sharedAt: string
+  authorName: string
+  isOwn: boolean
 }
 
 function authenticatedHeaders(accessToken: string) {
@@ -83,6 +96,14 @@ export const routingApi = {
     })
   },
 
+  setSharing(accessToken: string, routeId: string, isShared: boolean) {
+    return apiRequest<SavedRoute>(`/routes/saved/${routeId}/share`, {
+      method: 'PATCH',
+      headers: authenticatedHeaders(accessToken),
+      body: JSON.stringify({ isShared }),
+    })
+  },
+
   exportSavedGpx(accessToken: string, routeId: string) {
     return apiDownload(
       `/routes/saved/${routeId}/export/gpx`,
@@ -91,6 +112,23 @@ export const routingApi = {
         headers: authenticatedHeaders(accessToken),
       },
       'odo-route.gpx',
+    )
+  },
+
+  listSocial(accessToken: string) {
+    return apiRequest<SocialRoute[]>('/routes/social', {
+      headers: authenticatedHeaders(accessToken),
+    })
+  },
+
+  exportSocialGpx(accessToken: string, routeId: string) {
+    return apiDownload(
+      `/routes/social/${routeId}/export/gpx`,
+      {
+        method: 'POST',
+        headers: authenticatedHeaders(accessToken),
+      },
+      'odo-shared-route.gpx',
     )
   },
 }

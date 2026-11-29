@@ -161,6 +161,8 @@ describe('RoutingService', () => {
       durationSeconds: 1180,
       encodedPolylines: ['??A@'],
       createdAt: new Date('2026-11-29T08:00:00.000Z'),
+      isShared: false,
+      sharedAt: null,
     } as SavedRoute;
     const createRoute = vi.fn((route: SavedRoute) => route);
     const saveRoute = vi.fn().mockResolvedValue(savedRoute);
@@ -190,7 +192,47 @@ describe('RoutingService', () => {
       durationSeconds: 1180,
       waypointCount: 2,
       createdAt: savedRoute.createdAt,
+      isShared: false,
+      sharedAt: null,
     });
+  });
+
+  it('only lets an owner share their saved route', async () => {
+    const savedRoute = {
+      id: 'bed3c42f-e536-49dd-990d-72ae2b5eb642',
+      userId: 'user-1',
+      name: 'Morning ride',
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      distanceMeters: 5420,
+      durationSeconds: 1180,
+      encodedPolylines: ['??A@'],
+      createdAt: new Date('2026-11-29T08:00:00.000Z'),
+      isShared: false,
+      sharedAt: null,
+    } as SavedRoute;
+    const findRoute = vi.fn().mockResolvedValue(savedRoute);
+    const saveRoute = vi.fn((route: SavedRoute) => Promise.resolve(route));
+    const repository = {
+      findOneBy: findRoute,
+      save: saveRoute,
+    } as unknown as Repository<SavedRoute>;
+
+    const result = await createService(repository).setRouteSharing(
+      'user-1',
+      savedRoute.id,
+      { isShared: true },
+    );
+
+    expect(findRoute).toHaveBeenCalledWith({
+      id: savedRoute.id,
+      userId: 'user-1',
+    });
+    expect(savedRoute.isShared).toBe(true);
+    expect(savedRoute.sharedAt).toBeInstanceOf(Date);
+    expect(result.isShared).toBe(true);
   });
 
   it('scopes saved route queries to the authenticated user', async () => {

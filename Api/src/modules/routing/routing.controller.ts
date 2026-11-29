@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Res,
   UseGuards,
@@ -25,8 +26,13 @@ import {
   type ExportRouteDto,
 } from './dto/export-route.dto.js';
 import { saveRouteSchema, type SaveRouteDto } from './dto/save-route.dto.js';
+import { shareRouteSchema, type ShareRouteDto } from './dto/share-route.dto.js';
 import { RoutingService } from './routing.service.js';
-import type { RoutePreview, SavedRouteSummary } from './routing.types.js';
+import type {
+  RoutePreview,
+  SavedRouteSummary,
+  SocialRouteSummary,
+} from './routing.types.js';
 
 @Controller('routes')
 @UseGuards(AccessTokenGuard)
@@ -48,6 +54,41 @@ export class RoutingController {
     @Body({ schema: saveRouteSchema }) input: SaveRouteDto,
   ): Promise<SavedRouteSummary> {
     return this.routingService.saveRoute(user.id, input);
+  }
+
+  @Patch('saved/:id/share')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  setRouteSharing(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('id', new ParseUUIDPipe()) routeId: string,
+    @Body({ schema: shareRouteSchema }) input: ShareRouteDto,
+  ): Promise<SavedRouteSummary> {
+    return this.routingService.setRouteSharing(user.id, routeId, input);
+  }
+
+  @Get('social')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  listSocialRoutes(
+    @CurrentUser() user: AuthenticatedRequestUser,
+  ): Promise<SocialRouteSummary[]> {
+    return this.routingService.listSocialRoutes(user.id);
+  }
+
+  @Post('social/:id/export/gpx')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async exportSocialRoute(
+    @Param('id', new ParseUUIDPipe()) routeId: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<string> {
+    const exportedRoute =
+      await this.routingService.createSocialGpxExport(routeId);
+    this.setDownloadHeaders(
+      reply,
+      exportedRoute.filename,
+      exportedRoute.contentType,
+    );
+    return exportedRoute.content;
   }
 
   @Delete('saved/:id')

@@ -15,12 +15,14 @@ export function AccountPage() {
   const { locale, t, localizeMessage } = useLocale()
   const [routes, setRoutes] = useState<SavedRoute[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [activeRouteId, setActiveRouteId] = useState<string | null>(null)
 
   const loadRoutes = useCallback(async () => {
     setIsLoading(true)
     setError(null)
+    setStatus(null)
     try {
       const savedRoutes = await runAuthenticated((accessToken) =>
         routingApi.listSaved(accessToken),
@@ -41,6 +43,7 @@ export function AccountPage() {
   async function downloadRoute(route: SavedRoute) {
     setActiveRouteId(route.id)
     setError(null)
+    setStatus(null)
     try {
       const download = await runAuthenticated((accessToken) =>
         routingApi.exportSavedGpx(accessToken, route.id),
@@ -66,6 +69,7 @@ export function AccountPage() {
 
     setActiveRouteId(route.id)
     setError(null)
+    setStatus(null)
     try {
       await runAuthenticated((accessToken) =>
         routingApi.deleteSaved(accessToken, route.id),
@@ -73,6 +77,39 @@ export function AccountPage() {
       setRoutes((current) => current.filter(({ id }) => id !== route.id))
     } catch (deleteError: unknown) {
       setError(localizeMessage(getErrorMessage(deleteError)))
+    } finally {
+      setActiveRouteId(null)
+    }
+  }
+
+  async function toggleRouteSharing(route: SavedRoute) {
+    const nextIsShared = !route.isShared
+    if (
+      nextIsShared &&
+      !window.confirm(t('account.shareConfirm', { name: route.name }))
+    ) {
+      return
+    }
+
+    setActiveRouteId(route.id)
+    setError(null)
+    setStatus(null)
+    try {
+      const updatedRoute = await runAuthenticated((accessToken) =>
+        routingApi.setSharing(accessToken, route.id, nextIsShared),
+      )
+      setRoutes((current) =>
+        current.map((candidate) =>
+          candidate.id === updatedRoute.id ? updatedRoute : candidate,
+        ),
+      )
+      setStatus(
+        t(nextIsShared ? 'account.shareStatus' : 'account.unshareStatus', {
+          name: route.name,
+        }),
+      )
+    } catch (shareError: unknown) {
+      setError(localizeMessage(getErrorMessage(shareError)))
     } finally {
       setActiveRouteId(null)
     }
@@ -104,6 +141,7 @@ export function AccountPage() {
           </div>
 
           {error && <FormStatus tone="error">{error}</FormStatus>}
+          {status && <FormStatus tone="success">{status}</FormStatus>}
 
           {isLoading ? (
             <div className="routes-state" role="status">
@@ -194,16 +232,41 @@ export function AccountPage() {
                           <dd>{route.waypointCount}</dd>
                         </div>
                       </dl>
-                      <button
-                        className="saved-route-download"
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void downloadRoute(route)}
-                      >
-                        {isBusy
-                          ? t('account.preparing')
-                          : t('account.downloadGpx')}
-                      </button>
+                      <div className="saved-route-actions">
+                        <button
+                          className={`saved-route-share${
+                            route.isShared ? ' shared' : ''
+                          }`}
+                          type="button"
+                          disabled={isBusy}
+                          title={
+                            route.isShared
+                              ? t('account.unshare')
+                              : t('account.share')
+                          }
+                          onClick={() => void toggleRouteSharing(route)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="18" cy="5" r="2.5" />
+                            <circle cx="6" cy="12" r="2.5" />
+                            <circle cx="18" cy="19" r="2.5" />
+                            <path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" />
+                          </svg>
+                          {route.isShared
+                            ? t('account.shared')
+                            : t('account.share')}
+                        </button>
+                        <button
+                          className="saved-route-download"
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void downloadRoute(route)}
+                        >
+                          {isBusy
+                            ? t('account.preparing')
+                            : t('account.downloadGpx')}
+                        </button>
+                      </div>
                     </div>
                   </article>
                 )
