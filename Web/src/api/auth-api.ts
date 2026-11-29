@@ -1,9 +1,12 @@
 import { apiRequest } from './http'
 
+export type UserRole = 'admin' | 'user'
+
 export interface AuthenticatedUser {
   id: string
   email: string
   emailVerified: boolean
+  role: UserRole
 }
 
 export interface AuthSession {

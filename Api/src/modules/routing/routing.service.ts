@@ -7,7 +7,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import type { CreateRouteDto } from './dto/create-route.dto.js';
-import type { RoutePreview } from './routing.types.js';
+import type { ExportRouteDto } from './dto/export-route.dto.js';
+import type { GpxRouteExport, RoutePreview } from './routing.types.js';
 
 const valhallaManeuverSchema = z.object({
   instruction: z.string(),
@@ -111,6 +112,131 @@ export class RoutingService {
         })),
       })),
     };
+  }
+
+  async createGpxExport(input: ExportRouteDto): Promise<GpxRouteExport> {
+    const route = await this.createPreview(input);
+    let trackSegments: Array<Array<{ lat: number; lon: number }>>;
+
+    try {
+      trackSegments = route.legs.map((leg) =>
+        this.decodePolyline6(leg.encodedPolyline),
+      );
+    } catch {
+      throw new BadGatewayException(
+        'The routing service returned an invalid route shape',
+      );
+    }
+
+    return {
+      content: this.buildGpx(input.name, trackSegments),
+      contentType: 'application/gpx+xml; charset=utf-8',
+      filename: this.createGpxFilename(input.name),
+    };
+  }
+
+  private decodePolyline6(
+    encoded: string,
+  ): Array<{ lat: number; lon: number }> {
+    const coordinates: Array<{ lat: number; lon: number }> = [];
+    let index = 0;
+    let latitude = 0;
+    let longitude = 0;
+
+    const decodeValue = (): number => {
+      let result = 0;
+      let shift = 0;
+
+      while (true) {
+        if (index >= encoded.length || shift > 30) {
+          throw new Error('Invalid encoded polyline');
+        }
+
+        const value = encoded.charCodeAt(index) - 63;
+        index += 1;
+        if (value < 0 || value > 63) {
+          throw new Error('Invalid encoded polyline');
+        }
+
+        result |= (value & 0x1f) << shift;
+        shift += 5;
+        if (value < 0x20) break;
+      }
+
+      return result & 1 ? ~(result >> 1) : result >> 1;
+    };
+
+    while (index < encoded.length) {
+      latitude += decodeValue();
+      longitude += decodeValue();
+      coordinates.push({
+        lat: latitude / 1_000_000,
+        lon: longitude / 1_000_000,
+      });
+    }
+
+    if (!coordinates.length) {
+      throw new Error('Invalid encoded polyline');
+    }
+
+    return coordinates;
+  }
+
+  private buildGpx(
+    name: string,
+    trackSegments: Array<Array<{ lat: number; lon: number }>>,
+  ): string {
+    const escapedName = this.escapeXml(name);
+    const segments = trackSegments
+      .map(
+        (coordinates) =>
+          `    <trkseg>\n${coordinates
+            .map(
+              ({ lat, lon }) =>
+                `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"></trkpt>`,
+            )
+            .join('\n')}\n    </trkseg>`,
+      )
+      .join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Odo" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>${escapedName}</name>
+  </metadata>
+  <trk>
+    <name>${escapedName}</name>
+    <type>cycling</type>
+${segments}
+  </trk>
+</gpx>
+`;
+  }
+
+  private createGpxFilename(name: string): string {
+    const slug = name
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80)
+      .replace(/-+$/g, '');
+
+    return `${slug || 'odo-route'}.gpx`;
+  }
+
+  private escapeXml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&apos;',
+      };
+      return entities[character] ?? character;
+    });
   }
 
   private kilometersToMeters(kilometers: number): number {

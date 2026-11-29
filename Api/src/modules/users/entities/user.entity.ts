@@ -10,6 +10,11 @@ import {
 } from 'typeorm';
 import { AuthSession } from '../../auth/entities/auth-session.entity.js';
 
+export enum UserRole {
+  ADMIN = 'admin',
+  USER = 'user',
+}
+
 @Entity({ name: 'users' })
 @Index('uq_users_email', ['email'], { unique: true })
 export class User {
@@ -29,6 +34,14 @@ export class User {
 
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
   emailVerifiedAt!: Date | null;
+
+  @Column({
+    type: 'enum',
+    enum: UserRole,
+    enumName: 'users_role_enum',
+    default: UserRole.USER,
+  })
+  role!: UserRole;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

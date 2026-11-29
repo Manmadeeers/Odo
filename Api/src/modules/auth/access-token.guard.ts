@@ -66,6 +66,7 @@ export class AccessTokenGuard implements CanActivate {
       id: session.user.id,
       email: session.user.email,
       emailVerified: session.user.emailVerifiedAt !== null,
+      role: session.user.role,
       sessionId: session.id,
     };
 

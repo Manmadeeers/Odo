@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const routeLocationSchema = z.object({
+export const routeLocationSchema = z.object({
   lat: z.number().finite().min(-90).max(90),
   lon: z.number().finite().min(-180).max(180),
 });

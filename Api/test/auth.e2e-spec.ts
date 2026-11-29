@@ -11,13 +11,14 @@ import { AuthSession } from '../src/modules/auth/entities/auth-session.entity.js
 import { EmailVerificationToken } from '../src/modules/auth/entities/email-verification-token.entity.js';
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
-import { User } from '../src/modules/users/entities/user.entity.js';
+import { User, UserRole } from '../src/modules/users/entities/user.entity.js';
 
 interface AuthResponse {
   user: {
     id: string;
     email: string;
     emailVerified: boolean;
+    role: UserRole;
   };
   accessToken: string;
   refreshToken: string;
@@ -34,6 +35,7 @@ describe('Authentication endpoints (e2e)', () => {
   let app: NestFastifyApplication | undefined;
   let dataSource: DataSource;
   const email = `auth-${randomUUID()}@example.com`;
+  const managedEmail = `managed-${randomUUID()}@example.com`;
   const password = 'correct horse battery staple';
   const changedPassword = 'changed correct horse battery staple';
   const resetPassword = 'reset correct horse battery staple';
@@ -87,6 +89,7 @@ describe('Authentication endpoints (e2e)', () => {
     expect(registration.user).toMatchObject({
       email,
       emailVerified: false,
+      role: UserRole.USER,
     });
     expect(registration.user).not.toHaveProperty('passwordHash');
     expect(registration).not.toHaveProperty('accessToken');
@@ -234,6 +237,7 @@ describe('Authentication endpoints (e2e)', () => {
     expect(verifiedLogin.user).toMatchObject({
       id: registration.user.id,
       emailVerified: true,
+      role: UserRole.USER,
     });
     expect(verifiedLogin.accessToken).toBeTypeOf('string');
     expect(verifiedLogin.refreshToken).toBeTypeOf('string');
@@ -251,6 +255,91 @@ describe('Authentication endpoints (e2e)', () => {
     });
     expect(meResponse.statusCode).toBe(200);
     expect(meResponse.json()).toEqual(verifiedLogin.user);
+
+    const userAdminResponse = await app.inject({
+      method: 'GET',
+      url: '/admin/users',
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+    });
+    expect(userAdminResponse.statusCode).toBe(403);
+
+    const usersRepository = dataSource.getRepository(User);
+    const managedUser = await usersRepository.save(
+      usersRepository.create({
+        email: managedEmail,
+        passwordHash: 'not-used-for-authentication',
+        emailVerifiedAt: null,
+        role: UserRole.USER,
+      }),
+    );
+    await usersRepository.update(
+      { id: registration.user.id },
+      { role: UserRole.ADMIN },
+    );
+
+    const adminListResponse = await app.inject({
+      method: 'GET',
+      url: '/admin/users',
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+    });
+    expect(adminListResponse.statusCode).toBe(200);
+    expect(adminListResponse.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: registration.user.id,
+          email,
+          role: UserRole.ADMIN,
+        }),
+        expect.objectContaining({
+          id: managedUser.id,
+          email: managedEmail,
+          role: UserRole.USER,
+        }),
+      ]),
+    );
+
+    const invalidRoleResponse = await app.inject({
+      method: 'PATCH',
+      url: `/admin/users/${managedUser.id}/role`,
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+      payload: { role: 'super-admin' },
+    });
+    expect(invalidRoleResponse.statusCode).toBe(400);
+
+    const updateRoleResponse = await app.inject({
+      method: 'PATCH',
+      url: `/admin/users/${managedUser.id}/role`,
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+      payload: { role: UserRole.ADMIN },
+    });
+    expect(updateRoleResponse.statusCode).toBe(200);
+    expect(updateRoleResponse.json()).toMatchObject({
+      id: managedUser.id,
+      role: UserRole.ADMIN,
+    });
+
+    const selfRoleResponse = await app.inject({
+      method: 'PATCH',
+      url: `/admin/users/${registration.user.id}/role`,
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+      payload: { role: UserRole.USER },
+    });
+    expect(selfRoleResponse.statusCode).toBe(400);
+
+    const selfDeleteResponse = await app.inject({
+      method: 'DELETE',
+      url: `/admin/users/${registration.user.id}`,
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+    });
+    expect(selfDeleteResponse.statusCode).toBe(400);
+
+    const deleteUserResponse = await app.inject({
+      method: 'DELETE',
+      url: `/admin/users/${managedUser.id}`,
+      headers: { authorization: `Bearer ${verifiedLogin.accessToken}` },
+    });
+    expect(deleteUserResponse.statusCode).toBe(200);
+    expect(deleteUserResponse.json()).toEqual({ message: 'User deleted' });
 
     const refreshResponse = await app.inject({
       method: 'POST',
@@ -478,7 +567,9 @@ describe('Authentication endpoints (e2e)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
-      await dataSource.getRepository(User).delete({ email });
+      await dataSource
+        .getRepository(User)
+        .delete([{ email }, { email: managedEmail }]);
     }
     await app?.close();
   });

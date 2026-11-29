@@ -1,4 +1,5 @@
-const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL as
+  string | undefined
 
 const API_BASE_URL = (configuredBaseUrl ?? '/api').replace(/\/$/, '')
 
@@ -17,10 +18,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(
+async function request(
   path: string,
   options: RequestInit = {},
-): Promise<T> {
+): Promise<Response> {
   const headers = new Headers(options.headers)
 
   if (options.body && !headers.has('Content-Type')) {
@@ -41,13 +42,10 @@ export async function apiRequest<T>(
     )
   }
 
-  const body = (await response.json().catch(() => null)) as
-    | ErrorResponse
-    | T
-    | null
-
   if (!response.ok) {
-    const errorBody = body as ErrorResponse | null
+    const errorBody = (await response
+      .json()
+      .catch(() => null)) as ErrorResponse | null
     const message = Array.isArray(errorBody?.message)
       ? errorBody.message.join('. ')
       : (errorBody?.message ?? errorBody?.error ?? 'Something went wrong')
@@ -55,5 +53,33 @@ export async function apiRequest<T>(
     throw new ApiError(response.status, message)
   }
 
-  return body as T
+  return response
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await request(path, options)
+  return (await response.json()) as T
+}
+
+export interface ApiDownload {
+  blob: Blob
+  filename: string
+}
+
+export async function apiDownload(
+  path: string,
+  options: RequestInit = {},
+  fallbackFilename = 'download',
+): Promise<ApiDownload> {
+  const response = await request(path, options)
+  const disposition = response.headers.get('Content-Disposition')
+  const filename = disposition?.match(/filename="?([^";]+)"?/i)?.[1]
+
+  return {
+    blob: await response.blob(),
+    filename: filename || fallbackFilename,
+  }
 }

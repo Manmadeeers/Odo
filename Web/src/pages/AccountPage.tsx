@@ -1,18 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { AppHeader } from '../components/app/AppHeader'
 import { FormStatus } from '../components/ui/FormStatus'
 import { PasswordField } from '../components/ui/PasswordField'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
 
 export function AccountPage() {
-  const { user, changePassword, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user, changePassword } = useAuth()
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   async function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,33 +43,9 @@ export function AccountPage() {
     }
   }
 
-  async function handleLogout() {
-    setIsLoggingOut(true)
-    try {
-      await logout()
-    } finally {
-      navigate('/login', { replace: true })
-    }
-  }
-
   return (
     <main className="account-page">
-      <header className="app-header">
-        <Link className="brand" to="/" aria-label="Odo home">
-          <span className="brand-mark" aria-hidden="true">
-            O
-          </span>
-          <span>Odo</span>
-        </Link>
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={isLoggingOut}
-          onClick={() => void handleLogout()}
-        >
-          {isLoggingOut ? 'Signing out…' : 'Sign out'}
-        </button>
-      </header>
+      <AppHeader />
 
       <div className="account-content">
         <section className="account-intro">

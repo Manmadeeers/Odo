@@ -20,3 +20,9 @@ export interface RoutePreview {
   polylinePrecision: 6;
   legs: RouteLeg[];
 }
+
+export interface GpxRouteExport {
+  content: string;
+  contentType: 'application/gpx+xml; charset=utf-8';
+  filename: string;
+}

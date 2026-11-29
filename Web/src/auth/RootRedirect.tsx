@@ -7,5 +7,11 @@ export function RootRedirect() {
 
   if (isInitializing) return <FullPageLoader />
 
-  return <Navigate to={user ? '/account' : '/login'} replace />
+  const destination = user
+    ? user.role === 'admin'
+      ? '/admin'
+      : '/plan'
+    : '/login'
+
+  return <Navigate to={destination} replace />
 }
