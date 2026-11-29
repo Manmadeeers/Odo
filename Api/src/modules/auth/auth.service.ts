@@ -110,6 +110,7 @@ export class AuthService {
           id: user.id,
           email: user.email,
           emailVerified: false,
+          role: user.role,
         },
         message:
           'Registration successful. Check your email to verify your account',
@@ -436,6 +437,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         emailVerified: user.emailVerifiedAt !== null,
+        role: user.role,
       },
       accessToken,
       refreshToken,

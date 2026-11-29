@@ -1,7 +1,10 @@
+import type { UserRole } from '../users/entities/user.entity.js';
+
 export interface AuthenticatedUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  role: UserRole;
 }
 
 export interface AuthenticationResult {

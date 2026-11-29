@@ -12,6 +12,7 @@ import { CurrentUserController } from './current-user.controller.js';
 import { AuthSession } from './entities/auth-session.entity.js';
 import { EmailVerificationToken } from './entities/email-verification-token.entity.js';
 import { PasswordResetToken } from './entities/password-reset-token.entity.js';
+import { RolesGuard } from './roles.guard.js';
 
 @Module({
   imports: [
@@ -37,7 +38,7 @@ import { PasswordResetToken } from './entities/password-reset-token.entity.js';
     UsersModule,
   ],
   controllers: [AuthController, CurrentUserController],
-  providers: [AccessTokenGuard, AuthService, PasswordHasher],
-  exports: [AccessTokenGuard, JwtModule, TypeOrmModule],
+  providers: [AccessTokenGuard, AuthService, PasswordHasher, RolesGuard],
+  exports: [AccessTokenGuard, RolesGuard, JwtModule, TypeOrmModule],
 })
 export class AuthModule {}

@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { AdminRoute } from './auth/AdminRoute'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { RootRedirect } from './auth/RootRedirect'
 import { AccountPage } from './pages/AccountPage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
@@ -9,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { RoutePlannerPage } from './pages/RoutePlannerPage'
 import './App.css'
 
 function App() {
@@ -23,7 +26,11 @@ function App() {
       <Route path="reset-password" element={<ResetPasswordPage />} />
 
       <Route element={<ProtectedRoute />}>
+        <Route path="plan" element={<RoutePlannerPage />} />
         <Route path="account" element={<AccountPage />} />
+        <Route element={<AdminRoute />}>
+          <Route path="admin" element={<AdminDashboardPage />} />
+        </Route>
       </Route>
 
       <Route path="404" element={<NotFoundPage />} />

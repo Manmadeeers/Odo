@@ -116,7 +116,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      saveSession(await authApi.login(email, password))
+      const nextSession = await authApi.login(email, password)
+      saveSession(nextSession)
+      return nextSession.user
     },
     [saveSession],
   )
@@ -148,9 +150,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       login,
       logout,
+      runAuthenticated,
       changePassword,
     }),
-    [changePassword, isInitializing, login, logout, session?.user],
+    [
+      changePassword,
+      isInitializing,
+      login,
+      logout,
+      runAuthenticated,
+      session?.user,
+    ],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

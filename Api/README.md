@@ -58,7 +58,11 @@ POST /auth/resend-verification-email
 POST /auth/forgot-password
 POST /auth/reset-password
 GET /users/me
+GET /admin/users
+PATCH /admin/users/:id/role
+DELETE /admin/users/:id
 POST /routes/preview
+POST /routes/export/gpx
 ```
 
 Registering creates an unverified account but does not issue access or refresh
@@ -76,6 +80,20 @@ Refresh tokens are single-use and rotated by `POST /auth/refresh-token`.
 Authenticated requests use `Authorization: Bearer <access token>`. Logging out
 revokes the current session, so neither its access token nor refresh token can
 be used again.
+
+Every newly registered account has the `user` role. Authentication responses
+and `GET /users/me` include the account's current `role`. Bootstrap the first
+admin through a trusted database connection after running migrations:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';
+```
+
+Admin endpoints require an authenticated account whose current database role
+is `admin`. An admin can list all accounts, change another account's role by
+sending `{ "role": "admin" }` or `{ "role": "user" }`, and delete another
+account. Admins cannot change their own role or delete their own account, which
+prevents accidental self-lockout.
 
 `POST /auth/change-password` requires an access token plus `currentPassword`
 and `newPassword`. A successful change keeps the current session active and
@@ -173,6 +191,27 @@ use meters and seconds and contain one leg for each pair of route break points:
 
 Route shapes use six decimal places of polyline precision. Decode them as
 polyline6; a standard precision-5 decoder produces incorrect coordinates.
+
+To download a planned route for use in a phone mapping app, send the same
+locations plus an optional name to `POST /routes/export/gpx`:
+
+```bash
+curl http://localhost:3000/routes/export/gpx \
+  -H 'Authorization: Bearer <access token>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Saturday ride",
+    "locations": [
+      { "lat": 53.9006, "lon": 27.5590 },
+      { "lat": 53.9111, "lon": 27.5733 }
+    ]
+  }' \
+  --output saturday-ride.gpx
+```
+
+The response is a downloadable GPX 1.1 track with content type
+`application/gpx+xml`. It can be imported into mapping and navigation apps that
+support GPX tracks. Omitting `name` uses `Odo bicycle route`.
 
 Routing-related responses include:
 

@@ -11,6 +11,7 @@ import { MailModule } from './modules/mail/mail.module.js';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module.js';
 import { RoutingModule } from './modules/routing/routing.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { AdminUsersModule } from './modules/users/admin-users.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module.js';
       },
     ]),
     AuthModule,
+    AdminUsersModule,
     HealthModule,
     MailModule,
     MaintenanceModule,

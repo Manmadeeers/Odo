@@ -34,10 +34,15 @@ export function LoginPage() {
     const email = getFormString(formData, 'email').trim()
 
     try {
-      await login(email, getFormString(formData, 'password'))
-      navigate(state?.from ?? '/account', { replace: true })
+      const user = await login(email, getFormString(formData, 'password'))
+      navigate(state?.from ?? (user.role === 'admin' ? '/admin' : '/plan'), {
+        replace: true,
+      })
     } catch (submissionError: unknown) {
-      if (submissionError instanceof ApiError && submissionError.status === 403) {
+      if (
+        submissionError instanceof ApiError &&
+        submissionError.status === 403
+      ) {
         setUnverifiedEmail(email)
       }
       setError(getErrorMessage(submissionError))
@@ -57,7 +62,9 @@ export function LoginPage() {
         </p>
       }
     >
-      {state?.message && <FormStatus tone="success">{state.message}</FormStatus>}
+      {state?.message && (
+        <FormStatus tone="success">{state.message}</FormStatus>
+      )}
       {error && <FormStatus tone="error">{error}</FormStatus>}
       {unverifiedEmail && (
         <Link to="/check-email" state={{ email: unverifiedEmail }}>
@@ -83,10 +90,7 @@ export function LoginPage() {
         <div className="form-link-row">
           <Link to="/forgot-password">Forgot password?</Link>
         </div>
-        <SubmitButton
-          isSubmitting={isSubmitting}
-          submittingLabel="Signing in…"
-        >
+        <SubmitButton isSubmitting={isSubmitting} submittingLabel="Signing in…">
           Sign in
         </SubmitButton>
       </form>

@@ -4,8 +4,11 @@ import type { AuthenticatedUser } from '../api/auth-api'
 export interface AuthContextValue {
   user: AuthenticatedUser | null
   isInitializing: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<AuthenticatedUser>
   logout: () => Promise<void>
+  runAuthenticated: <T>(
+    operation: (accessToken: string) => Promise<T>,
+  ) => Promise<T>
   changePassword: (
     currentPassword: string,
     newPassword: string,

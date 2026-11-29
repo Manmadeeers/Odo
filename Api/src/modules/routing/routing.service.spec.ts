@@ -102,6 +102,72 @@ describe('RoutingService', () => {
     });
   });
 
+  it('exports the bicycle route as a safe GPX 1.1 document', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response(JSON.stringify(valhallaResponse), { status: 200 }),
+        ),
+    );
+
+    const exportedRoute = await createService().createGpxExport({
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      name: 'City & River <Ride>',
+    });
+
+    expect(exportedRoute.contentType).toBe(
+      'application/gpx+xml; charset=utf-8',
+    );
+    expect(exportedRoute.filename).toBe('city-river-ride.gpx');
+    expect(exportedRoute.content).toContain(
+      '<name>City &amp; River &lt;Ride&gt;</name>',
+    );
+    expect(exportedRoute.content).toContain(
+      '<trkpt lat="0.000000" lon="0.000000"></trkpt>',
+    );
+    expect(exportedRoute.content).toContain(
+      '<trkpt lat="0.000001" lon="-0.000001"></trkpt>',
+    );
+    expect(exportedRoute.content).toContain('<type>cycling</type>');
+  });
+
+  it('rejects an invalid route shape during GPX export', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ...valhallaResponse,
+            trip: {
+              ...valhallaResponse.trip,
+              legs: [{ ...valhallaResponse.trip.legs[0], shape: '~' }],
+            },
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    await expect(
+      createService().createGpxExport({
+        locations: [
+          { lat: 53.9, lon: 27.5 },
+          { lat: 53.91, lon: 27.6 },
+        ],
+        name: 'Broken route',
+      }),
+    ).rejects.toEqual(
+      new BadGatewayException(
+        'The routing service returned an invalid route shape',
+      ),
+    );
+  });
+
   it('turns Valhalla input errors into bad requests', async () => {
     vi.stubGlobal(
       'fetch',
