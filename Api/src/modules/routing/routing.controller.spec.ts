@@ -46,8 +46,10 @@ describe('RoutingController', () => {
   });
 
   it('uses a default name when an export name is omitted', () => {
-    expect(exportRouteSchema.parse({ locations }).name).toBe(
-      'Odo bicycle route',
-    );
+    expect(exportRouteSchema.parse({ locations })).toEqual({
+      locations,
+      name: 'Odo bicycle route',
+      prioritizeBikeRoutes: false,
+    });
   });
 });

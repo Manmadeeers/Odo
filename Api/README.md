@@ -236,6 +236,12 @@ VALHALLA_TIMEOUT_MS=10000
 Nest runs on the host. If the API is moved into the Compose network, use
 `http://valhalla:8002` instead.
 
+Route preview, save, and direct GPX export requests accept the optional
+`prioritizeBikeRoutes` boolean. When enabled, the API asks Valhalla to prefer
+dedicated cycling infrastructure and regular roads over shared pedestrian
+paths, poor surfaces, and steps. It defaults to `false`, so existing clients
+keep the standard Valhalla bicycle profile.
+
 The Compose service can be customized with:
 
 ```text

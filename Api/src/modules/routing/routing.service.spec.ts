@@ -106,6 +106,47 @@ describe('RoutingService', () => {
     });
   });
 
+  it('applies bike-route costing when the preference is enabled', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify(valhallaResponse), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createService().createPreview({
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      prioritizeBikeRoutes: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://valhalla:8002/route',
+      expect.objectContaining({
+        body: JSON.stringify({
+          locations: [
+            { lat: 53.9006, lon: 27.559 },
+            { lat: 53.9111, lon: 27.5733 },
+          ],
+          costing: 'bicycle',
+          costing_options: {
+            bicycle: {
+              bicycle_type: 'hybrid',
+              use_roads: 0.7,
+              avoid_bad_surfaces: 0.8,
+              steps_factor: 100,
+            },
+          },
+          units: 'kilometers',
+          language: 'en-US',
+          directions_type: 'instructions',
+        }),
+      }),
+    );
+  });
+
   it('exports the bicycle route as a safe GPX 1.1 document', async () => {
     vi.stubGlobal(
       'fetch',

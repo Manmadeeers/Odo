@@ -55,21 +55,30 @@ function authenticatedHeaders(accessToken: string) {
 }
 
 export const routingApi = {
-  preview(accessToken: string, locations: RouteLocation[]) {
+  preview(
+    accessToken: string,
+    locations: RouteLocation[],
+    prioritizeBikeRoutes = false,
+  ) {
     return apiRequest<RoutePreview>('/routes/preview', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
-      body: JSON.stringify({ locations }),
+      body: JSON.stringify({ locations, prioritizeBikeRoutes }),
     })
   },
 
-  exportGpx(accessToken: string, name: string, locations: RouteLocation[]) {
+  exportGpx(
+    accessToken: string,
+    name: string,
+    locations: RouteLocation[],
+    prioritizeBikeRoutes = false,
+  ) {
     return apiDownload(
       '/routes/export/gpx',
       {
         method: 'POST',
         headers: authenticatedHeaders(accessToken),
-        body: JSON.stringify({ name, locations }),
+        body: JSON.stringify({ name, locations, prioritizeBikeRoutes }),
       },
       'odo-route.gpx',
     )
@@ -81,11 +90,16 @@ export const routingApi = {
     })
   },
 
-  save(accessToken: string, name: string, locations: RouteLocation[]) {
+  save(
+    accessToken: string,
+    name: string,
+    locations: RouteLocation[],
+    prioritizeBikeRoutes = false,
+  ) {
     return apiRequest<SavedRoute>('/routes/saved', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
-      body: JSON.stringify({ name, locations }),
+      body: JSON.stringify({ name, locations, prioritizeBikeRoutes }),
     })
   },
 

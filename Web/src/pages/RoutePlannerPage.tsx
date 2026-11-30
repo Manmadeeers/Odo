@@ -18,6 +18,12 @@ interface PlannedRoute {
   preview: RoutePreview
 }
 
+const BIKE_ROUTE_PREFERENCE_KEY = 'odo.prioritizeBikeRoutes'
+
+function readBikeRoutePreference() {
+  return window.localStorage.getItem(BIKE_ROUTE_PREFERENCE_KEY) === 'true'
+}
+
 function decodeRoute(preview: RoutePreview) {
   const coordinates: RouteLocation[] = []
 
@@ -52,6 +58,9 @@ export function RoutePlannerPage() {
   const [isExporting, setIsExporting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
+  const [prioritizeBikeRoutes, setPrioritizeBikeRoutes] = useState(
+    readBikeRoutePreference,
+  )
   const routeName = customRouteName ?? t('planner.defaultName')
 
   const canPlan = waypoints.length >= 2 && !isPlanning
@@ -109,7 +118,7 @@ export function RoutePlannerPage() {
 
     try {
       const preview = await runAuthenticated((accessToken) =>
-        routingApi.preview(accessToken, waypoints),
+        routingApi.preview(accessToken, waypoints, prioritizeBikeRoutes),
       )
       const coordinates = decodeRoute(preview)
       setPlannedRoute({ coordinates, preview })
@@ -132,7 +141,12 @@ export function RoutePlannerPage() {
 
     try {
       const download = await runAuthenticated((accessToken) =>
-        routingApi.exportGpx(accessToken, trimmedName, waypoints),
+        routingApi.exportGpx(
+          accessToken,
+          trimmedName,
+          waypoints,
+          prioritizeBikeRoutes,
+        ),
       )
       const url = URL.createObjectURL(download.blob)
       const link = document.createElement('a')
@@ -159,7 +173,12 @@ export function RoutePlannerPage() {
 
     try {
       await runAuthenticated((accessToken) =>
-        routingApi.save(accessToken, trimmedName, waypoints),
+        routingApi.save(
+          accessToken,
+          trimmedName,
+          waypoints,
+          prioritizeBikeRoutes,
+        ),
       )
       setIsSaved(true)
       setStatus(t('planner.savedStatus'))
@@ -235,6 +254,28 @@ export function RoutePlannerPage() {
                 ))}
               </ol>
             )}
+
+            <label className="route-preference">
+              <input
+                type="checkbox"
+                checked={prioritizeBikeRoutes}
+                disabled={isPlanning}
+                onChange={(event) => {
+                  const enabled = event.target.checked
+                  setPrioritizeBikeRoutes(enabled)
+                  window.localStorage.setItem(
+                    BIKE_ROUTE_PREFERENCE_KEY,
+                    String(enabled),
+                  )
+                  invalidatePlan()
+                  setError(null)
+                }}
+              />
+              <span>
+                <strong>{t('planner.prioritizeBikeRoutes')}</strong>
+                <small>{t('planner.prioritizeBikeRoutesHint')}</small>
+              </span>
+            </label>
 
             <button
               className="button button-primary plan-route-button"

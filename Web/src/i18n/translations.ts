@@ -205,6 +205,9 @@ const en = {
   'planner.remove': 'Remove {label}',
   'planner.maxPoints': 'A route can contain at most 25 points',
   'planner.needPoints': 'Add at least a start and finish point',
+  'planner.prioritizeBikeRoutes': 'Prioritize bike routes',
+  'planner.prioritizeBikeRoutesHint':
+    'Prefer dedicated cycling infrastructure and roads over shared pedestrian paths. The route may be longer.',
   'planner.readyStatus': 'Your bicycle route is ready.',
   'planner.plan': 'Plan bicycle route',
   'planner.planning': 'Planning route…',
@@ -469,6 +472,9 @@ const ru: Record<TranslationKey, string> = {
   'planner.remove': 'Удалить: {label}',
   'planner.maxPoints': 'Маршрут может содержать не более 25 точек',
   'planner.needPoints': 'Добавьте хотя бы старт и финиш',
+  'planner.prioritizeBikeRoutes': 'Приоритет веломаршрутам',
+  'planner.prioritizeBikeRoutesHint':
+    'Предпочитать велоинфраструктуру и дороги общим пешеходным дорожкам. Маршрут может стать длиннее.',
   'planner.readyStatus': 'Велосипедный маршрут готов.',
   'planner.plan': 'Построить маршрут',
   'planner.planning': 'Строим маршрут…',

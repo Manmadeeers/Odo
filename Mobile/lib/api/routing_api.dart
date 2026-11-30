@@ -16,6 +16,7 @@ class RoutingApi {
   Future<RoutePreview> preview({
     required String accessToken,
     required List<RoutePoint> locations,
+    bool prioritizeBikeRoutes = false,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/routes/preview');
 
@@ -31,6 +32,7 @@ class RoutingApi {
             },
             body: jsonEncode({
               'locations': locations.map((point) => point.toJson()).toList(),
+              'prioritizeBikeRoutes': prioritizeBikeRoutes,
             }),
           )
           .timeout(const Duration(seconds: 20));

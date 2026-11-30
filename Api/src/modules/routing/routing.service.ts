@@ -48,6 +48,15 @@ const valhallaRouteSchema = z.object({
   }),
 });
 
+const BIKE_ROUTE_COSTING_OPTIONS = {
+  bicycle_type: 'hybrid',
+  // A higher value makes shared footways less attractive while Valhalla's
+  // built-in bicycle costing still favors dedicated cycle infrastructure.
+  use_roads: 0.7,
+  avoid_bad_surfaces: 0.8,
+  steps_factor: 100,
+} as const;
+
 @Injectable()
 export class RoutingService {
   private readonly valhallaUrl: string;
@@ -192,6 +201,13 @@ export class RoutingService {
         body: JSON.stringify({
           locations: input.locations,
           costing: 'bicycle',
+          ...(input.prioritizeBikeRoutes
+            ? {
+                costing_options: {
+                  bicycle: BIKE_ROUTE_COSTING_OPTIONS,
+                },
+              }
+            : {}),
           units: 'kilometers',
           language: 'en-US',
           directions_type: 'instructions',
