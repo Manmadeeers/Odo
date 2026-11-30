@@ -6,10 +6,12 @@ import {
   Polyline,
   TileLayer,
   Tooltip,
+  ZoomControl,
   useMap,
   useMapEvents,
 } from 'react-leaflet'
 import type { RouteLocation } from '../../api/routing-api'
+import { useLocale } from '../../i18n/useLocale'
 
 interface RouteMapProps {
   routeCoordinates: RouteLocation[]
@@ -51,13 +53,21 @@ export function RouteMap({
   waypoints,
   onAddWaypoint,
 }: RouteMapProps) {
+  const { t } = useLocale()
+
   return (
     <MapContainer
       className="route-map"
       center={[53.9006, 27.559]}
       zoom={12}
+      zoomControl={false}
       scrollWheelZoom
     >
+      <ZoomControl
+        position="topleft"
+        zoomInTitle={t('planner.zoomIn')}
+        zoomOutTitle={t('planner.zoomOut')}
+      />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -67,9 +77,10 @@ export function RouteMap({
 
       {routeCoordinates.length > 1 && (
         <Polyline
-          positions={routeCoordinates.map(
-            ({ lat, lon }): [number, number] => [lat, lon],
-          )}
+          positions={routeCoordinates.map(({ lat, lon }): [number, number] => [
+            lat,
+            lon,
+          ])}
           pathOptions={{ color: '#23653d', opacity: 0.92, weight: 6 }}
         />
       )}

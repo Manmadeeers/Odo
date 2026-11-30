@@ -1,102 +1,278 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { routingApi, type SavedRoute } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
+import { AccountTabs } from '../components/account/AccountTabs'
+import { ProfileHeader } from '../components/account/ProfileHeader'
 import { AppHeader } from '../components/app/AppHeader'
 import { FormStatus } from '../components/ui/FormStatus'
-import { PasswordField } from '../components/ui/PasswordField'
-import { SubmitButton } from '../components/ui/SubmitButton'
-import { getErrorMessage, getFormString } from '../lib/forms'
+import { getErrorMessage } from '../lib/forms'
+import { formatDistance, formatDuration } from '../lib/route-formatters'
+import { useLocale } from '../i18n/useLocale'
 
 export function AccountPage() {
-  const { user, changePassword } = useAuth()
-  const [status, setStatus] = useState<string | null>(null)
+  const { runAuthenticated } = useAuth()
+  const { locale, t, localizeMessage } = useLocale()
+  const [routes, setRoutes] = useState<SavedRoute[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [activeRouteId, setActiveRouteId] = useState<string | null>(null)
 
-  async function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setStatus(null)
+  const loadRoutes = useCallback(async () => {
+    setIsLoading(true)
     setError(null)
-    const form = event.currentTarget
-    const formData = new FormData(form)
-    const currentPassword = getFormString(formData, 'currentPassword')
-    const newPassword = getFormString(formData, 'newPassword')
-
-    if (currentPassword === newPassword) {
-      setError('Your new password must be different from your current password')
-      return
-    }
-
-    if (newPassword !== getFormString(formData, 'confirmPassword')) {
-      setError('New passwords do not match')
-      return
-    }
-
-    setIsSubmitting(true)
+    setStatus(null)
     try {
-      await changePassword(currentPassword, newPassword)
-      setStatus('Password changed successfully')
-      form.reset()
-    } catch (submissionError: unknown) {
-      setError(getErrorMessage(submissionError))
+      const savedRoutes = await runAuthenticated((accessToken) =>
+        routingApi.listSaved(accessToken),
+      )
+      setRoutes(savedRoutes)
+    } catch (loadError: unknown) {
+      setError(localizeMessage(getErrorMessage(loadError)))
     } finally {
-      setIsSubmitting(false)
+      setIsLoading(false)
+    }
+  }, [localizeMessage, runAuthenticated])
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => void loadRoutes(), 0)
+    return () => window.clearTimeout(timeout)
+  }, [loadRoutes])
+
+  async function downloadRoute(route: SavedRoute) {
+    setActiveRouteId(route.id)
+    setError(null)
+    setStatus(null)
+    try {
+      const download = await runAuthenticated((accessToken) =>
+        routingApi.exportSavedGpx(accessToken, route.id),
+      )
+      const url = URL.createObjectURL(download.blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = download.filename
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch (downloadError: unknown) {
+      setError(localizeMessage(getErrorMessage(downloadError)))
+    } finally {
+      setActiveRouteId(null)
     }
   }
+
+  async function deleteRoute(route: SavedRoute) {
+    if (!window.confirm(t('account.deleteConfirm', { name: route.name })))
+      return
+
+    setActiveRouteId(route.id)
+    setError(null)
+    setStatus(null)
+    try {
+      await runAuthenticated((accessToken) =>
+        routingApi.deleteSaved(accessToken, route.id),
+      )
+      setRoutes((current) => current.filter(({ id }) => id !== route.id))
+    } catch (deleteError: unknown) {
+      setError(localizeMessage(getErrorMessage(deleteError)))
+    } finally {
+      setActiveRouteId(null)
+    }
+  }
+
+  async function toggleRouteSharing(route: SavedRoute) {
+    const nextIsShared = !route.isShared
+    if (
+      nextIsShared &&
+      !window.confirm(t('account.shareConfirm', { name: route.name }))
+    ) {
+      return
+    }
+
+    setActiveRouteId(route.id)
+    setError(null)
+    setStatus(null)
+    try {
+      const updatedRoute = await runAuthenticated((accessToken) =>
+        routingApi.setSharing(accessToken, route.id, nextIsShared),
+      )
+      setRoutes((current) =>
+        current.map((candidate) =>
+          candidate.id === updatedRoute.id ? updatedRoute : candidate,
+        ),
+      )
+      setStatus(
+        t(nextIsShared ? 'account.shareStatus' : 'account.unshareStatus', {
+          name: route.name,
+        }),
+      )
+    } catch (shareError: unknown) {
+      setError(localizeMessage(getErrorMessage(shareError)))
+    } finally {
+      setActiveRouteId(null)
+    }
+  }
+
+  const dateFormatter = new Intl.DateTimeFormat(
+    locale === 'ru' ? 'ru-RU' : 'en',
+    { day: 'numeric', month: 'short', year: 'numeric' },
+  )
 
   return (
     <main className="account-page">
       <AppHeader />
 
       <div className="account-content">
-        <section className="account-intro">
-          <p className="eyebrow">Account</p>
-          <h1>Your Odo profile</h1>
-          <p>Signed in as {user?.email}</p>
-        </section>
+        <ProfileHeader />
 
-        <section className="settings-card" aria-labelledby="password-heading">
-          <div>
-            <p className="eyebrow">Security</p>
-            <h2 id="password-heading">Change password</h2>
-            <p>Updating it signs out your other Odo sessions.</p>
+        <AccountTabs />
+
+        <section className="routes-section" aria-labelledby="routes-heading">
+          <div className="routes-section-heading">
+            <div>
+              <h2 id="routes-heading">{t('account.routesTab')}</h2>
+              <p>{t('account.routesDescription')}</p>
+            </div>
+            <Link className="button button-primary compact-button" to="/plan">
+              {t('account.planRoute')}
+            </Link>
           </div>
 
-          {status && <FormStatus tone="success">{status}</FormStatus>}
           {error && <FormStatus tone="error">{error}</FormStatus>}
+          {status && <FormStatus tone="success">{status}</FormStatus>}
 
-          <form className="auth-form" onSubmit={handlePasswordChange}>
-            <PasswordField
-              label="Current password"
-              name="currentPassword"
-              autoComplete="current-password"
-              minLength={12}
-              maxLength={128}
-              required
-            />
-            <PasswordField
-              label="New password"
-              name="newPassword"
-              autoComplete="new-password"
-              minLength={12}
-              maxLength={128}
-              hint="Use at least 12 characters."
-              required
-            />
-            <PasswordField
-              label="Confirm new password"
-              name="confirmPassword"
-              autoComplete="new-password"
-              minLength={12}
-              maxLength={128}
-              required
-            />
-            <SubmitButton
-              isSubmitting={isSubmitting}
-              submittingLabel="Changing password…"
-            >
-              Change password
-            </SubmitButton>
-          </form>
+          {isLoading ? (
+            <div className="routes-state" role="status">
+              <span className="spinner" aria-hidden="true" />
+              {t('account.loadingRoutes')}
+            </div>
+          ) : error ? (
+            <div className="routes-state routes-error-state">
+              <strong>{t('account.loadFailed')}</strong>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => void loadRoutes()}
+              >
+                {t('account.tryAgain')}
+              </button>
+            </div>
+          ) : routes.length === 0 ? (
+            <div className="routes-empty-state">
+              <span className="routes-empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="18" r="3" />
+                  <path d="M9 18h3l3-8h-5l-2 4h8M9.5 7.5h3" />
+                </svg>
+              </span>
+              <h3>{t('account.emptyTitle')}</h3>
+              <p>{t('account.emptyDescription')}</p>
+              <Link className="button button-secondary" to="/plan">
+                {t('account.openPlanner')}
+              </Link>
+            </div>
+          ) : (
+            <div className="route-library">
+              {routes.map((route) => {
+                const isBusy = activeRouteId === route.id
+                return (
+                  <article className="saved-route-card" key={route.id}>
+                    <div className="saved-route-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="18" r="3" />
+                        <path d="M9 18h3l3-8h-5l-2 4h8M9.5 7.5h3" />
+                      </svg>
+                    </div>
+                    <div className="saved-route-body">
+                      <div className="saved-route-title-row">
+                        <div>
+                          <h3>{route.name}</h3>
+                          <p>
+                            {t('account.savedDate', {
+                              date: dateFormatter.format(
+                                new Date(route.createdAt),
+                              ),
+                            })}
+                          </p>
+                        </div>
+                        <button
+                          className="route-delete-button"
+                          type="button"
+                          disabled={isBusy}
+                          aria-label={t('account.deleteConfirm', {
+                            name: route.name,
+                          })}
+                          title={t('account.deleteRoute')}
+                          onClick={() => void deleteRoute(route)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
+                          </svg>
+                        </button>
+                      </div>
+                      <dl className="saved-route-metrics">
+                        <div>
+                          <dt>{t('account.distance')}</dt>
+                          <dd>
+                            {formatDistance(route.distanceMeters, locale)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{t('account.rideTime')}</dt>
+                          <dd>
+                            {formatDuration(route.durationSeconds, locale)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{t('account.points')}</dt>
+                          <dd>{route.waypointCount}</dd>
+                        </div>
+                      </dl>
+                      <div className="saved-route-actions">
+                        <button
+                          className={`saved-route-share${
+                            route.isShared ? ' shared' : ''
+                          }`}
+                          type="button"
+                          disabled={isBusy}
+                          title={
+                            route.isShared
+                              ? t('account.unshare')
+                              : t('account.share')
+                          }
+                          onClick={() => void toggleRouteSharing(route)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="18" cy="5" r="2.5" />
+                            <circle cx="6" cy="12" r="2.5" />
+                            <circle cx="18" cy="19" r="2.5" />
+                            <path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" />
+                          </svg>
+                          {route.isShared
+                            ? t('account.shared')
+                            : t('account.share')}
+                        </button>
+                        <button
+                          className="saved-route-download"
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void downloadRoute(route)}
+                        >
+                          {isBusy
+                            ? t('account.preparing')
+                            : t('account.downloadGpx')}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
         </section>
       </div>
     </main>

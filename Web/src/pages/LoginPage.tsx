@@ -8,6 +8,7 @@ import { FormStatus } from '../components/ui/FormStatus'
 import { PasswordField } from '../components/ui/PasswordField'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 interface LoginLocationState {
   from?: string
@@ -17,6 +18,7 @@ interface LoginLocationState {
 
 export function LoginPage() {
   const { login } = useAuth()
+  const { t, localizeMessage } = useLocale()
   const navigate = useNavigate()
   const location = useLocation()
   const state = location.state as LoginLocationState | null
@@ -45,7 +47,7 @@ export function LoginPage() {
       ) {
         setUnverifiedEmail(email)
       }
-      setError(getErrorMessage(submissionError))
+      setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
     }
@@ -53,28 +55,28 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Welcome back"
-      title="Sign in to Odo"
-      description="Pick up where your last ride ended."
+      eyebrow={t('login.eyebrow')}
+      title={t('login.title')}
+      description={t('login.description')}
       footer={
         <p>
-          New to Odo? <Link to="/register">Create an account</Link>
+          {t('login.new')} <Link to="/register">{t('login.create')}</Link>
         </p>
       }
     >
       {state?.message && (
-        <FormStatus tone="success">{state.message}</FormStatus>
+        <FormStatus tone="success">{localizeMessage(state.message)}</FormStatus>
       )}
       {error && <FormStatus tone="error">{error}</FormStatus>}
       {unverifiedEmail && (
         <Link to="/check-email" state={{ email: unverifiedEmail }}>
-          Resend the verification email
+          {t('login.resend')}
         </Link>
       )}
 
       <form className="auth-form" onSubmit={handleSubmit}>
         <FormField
-          label="Email address"
+          label={t('common.email')}
           name="email"
           type="email"
           autoComplete="email"
@@ -82,16 +84,19 @@ export function LoginPage() {
           required
         />
         <PasswordField
-          label="Password"
+          label={t('common.password')}
           name="password"
           autoComplete="current-password"
           required
         />
         <div className="form-link-row">
-          <Link to="/forgot-password">Forgot password?</Link>
+          <Link to="/forgot-password">{t('login.forgot')}</Link>
         </div>
-        <SubmitButton isSubmitting={isSubmitting} submittingLabel="Signing in…">
-          Sign in
+        <SubmitButton
+          isSubmitting={isSubmitting}
+          submittingLabel={t('login.signingIn')}
+        >
+          {t('login.signIn')}
         </SubmitButton>
       </form>
     </AuthLayout>

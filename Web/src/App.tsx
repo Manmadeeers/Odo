@@ -12,6 +12,9 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { RoutePlannerPage } from './pages/RoutePlannerPage'
+import { SecurityPage } from './pages/SecurityPage'
+import { StatisticsPage } from './pages/StatisticsPage'
+import { SocialPage } from './pages/SocialPage'
 import './App.css'
 
 function App() {
@@ -27,7 +30,10 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="plan" element={<RoutePlannerPage />} />
+        <Route path="social" element={<SocialPage />} />
         <Route path="account" element={<AccountPage />} />
+        <Route path="account/statistics" element={<StatisticsPage />} />
+        <Route path="account/security" element={<SecurityPage />} />
         <Route element={<AdminRoute />}>
           <Route path="admin" element={<AdminDashboardPage />} />
         </Route>

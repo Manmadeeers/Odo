@@ -6,8 +6,10 @@ import { FormField } from '../components/ui/FormField'
 import { FormStatus } from '../components/ui/FormStatus'
 import { SubmitButton } from '../components/ui/SubmitButton'
 import { getErrorMessage, getFormString } from '../lib/forms'
+import { useLocale } from '../i18n/useLocale'
 
 export function ForgotPasswordPage() {
+  const { t, localizeMessage } = useLocale()
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -22,9 +24,9 @@ export function ForgotPasswordPage() {
       const response = await authApi.forgotPassword(
         getFormString(new FormData(event.currentTarget), 'email').trim(),
       )
-      setStatus(response.message)
+      setStatus(localizeMessage(response.message))
     } catch (submissionError: unknown) {
-      setError(getErrorMessage(submissionError))
+      setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
     }
@@ -32,17 +34,17 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      eyebrow="Account recovery"
-      title="Reset your password"
-      description="Enter your account email and we will send you a secure reset link."
-      footer={<Link to="/login">Back to sign in</Link>}
+      eyebrow={t('forgot.eyebrow')}
+      title={t('forgot.title')}
+      description={t('forgot.description')}
+      footer={<Link to="/login">{t('common.backToSignIn')}</Link>}
     >
       {status && <FormStatus tone="success">{status}</FormStatus>}
       {error && <FormStatus tone="error">{error}</FormStatus>}
 
       <form className="auth-form" onSubmit={handleSubmit}>
         <FormField
-          label="Email address"
+          label={t('common.email')}
           name="email"
           type="email"
           autoComplete="email"
@@ -50,9 +52,9 @@ export function ForgotPasswordPage() {
         />
         <SubmitButton
           isSubmitting={isSubmitting}
-          submittingLabel="Sending reset link…"
+          submittingLabel={t('forgot.sending')}
         >
-          Send reset link
+          {t('forgot.send')}
         </SubmitButton>
       </form>
     </AuthLayout>

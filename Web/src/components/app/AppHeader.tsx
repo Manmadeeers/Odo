@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
+import { useLocale } from '../../i18n/useLocale'
+import { LanguageToggle } from '../ui/LanguageToggle'
 import { ThemeToggle } from '../ui/ThemeToggle'
 
 export function AppHeader() {
   const { user, logout } = useAuth()
+  const { t } = useLocale()
   const navigate = useNavigate()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -19,21 +22,29 @@ export function AppHeader() {
 
   return (
     <header className="app-header">
-      <Link className="brand" to="/" aria-label="Odo home">
+      <Link className="brand" to="/" aria-label={t('common.odoHome')}>
         <span className="brand-mark" aria-hidden="true">
           O
         </span>
         <span>Odo</span>
       </Link>
 
-      <nav className="app-navigation" aria-label="Main navigation">
+      <nav className="app-navigation" aria-label={t('nav.main')}>
         <NavLink
           className={({ isActive }) =>
             `app-navigation-link${isActive ? ' active' : ''}`
           }
           to="/plan"
         >
-          Plan
+          {t('nav.plan')}
+        </NavLink>
+        <NavLink
+          className={({ isActive }) =>
+            `app-navigation-link${isActive ? ' active' : ''}`
+          }
+          to="/social"
+        >
+          {t('nav.social')}
         </NavLink>
         {user?.role === 'admin' && (
           <NavLink
@@ -42,20 +53,21 @@ export function AppHeader() {
             }
             to="/admin"
           >
-            Admin
+            {t('nav.admin')}
           </NavLink>
         )}
       </nav>
 
       <div className="header-actions">
+        <LanguageToggle />
         <ThemeToggle />
         <NavLink
           className={({ isActive }) =>
             `header-icon-button${isActive ? ' active' : ''}`
           }
           to="/account"
-          aria-label="Account"
-          title="Account"
+          aria-label={t('nav.account')}
+          title={t('nav.account')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5" />
@@ -66,8 +78,8 @@ export function AppHeader() {
           className="header-icon-button"
           type="button"
           disabled={isLoggingOut}
-          aria-label={isLoggingOut ? 'Signing out' : 'Sign out'}
-          title={isLoggingOut ? 'Signing out' : 'Sign out'}
+          aria-label={t(isLoggingOut ? 'nav.signingOut' : 'nav.signOut')}
+          title={t(isLoggingOut ? 'nav.signingOut' : 'nav.signOut')}
           onClick={() => void handleLogout()}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react'
+import { useLocale } from '../../i18n/useLocale'
 
 interface SubmitButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isSubmitting?: boolean
@@ -7,10 +8,12 @@ interface SubmitButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function SubmitButton({
   isSubmitting = false,
-  submittingLabel = 'Please wait…',
+  submittingLabel,
   children,
   ...buttonProps
 }: SubmitButtonProps) {
+  const { t } = useLocale()
+
   return (
     <button
       {...buttonProps}
@@ -18,7 +21,7 @@ export function SubmitButton({
       type="submit"
       disabled={isSubmitting || buttonProps.disabled}
     >
-      {isSubmitting ? submittingLabel : children}
+      {isSubmitting ? (submittingLabel ?? t('common.pleaseWait')) : children}
     </button>
   )
 }

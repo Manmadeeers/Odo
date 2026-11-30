@@ -61,6 +61,7 @@ export async function apiRequest<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const response = await request(path, options)
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 

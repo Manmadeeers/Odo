@@ -10,24 +10,12 @@ import { RouteMap } from '../components/map/RouteMap'
 import { FormStatus } from '../components/ui/FormStatus'
 import { getErrorMessage } from '../lib/forms'
 import { decodePolyline6 } from '../lib/polyline6'
+import { formatDistance, formatDuration } from '../lib/route-formatters'
+import { useLocale } from '../i18n/useLocale'
 
 interface PlannedRoute {
   coordinates: RouteLocation[]
   preview: RoutePreview
-}
-
-const distanceFormatter = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 1,
-})
-
-function formatDuration(totalSeconds: number) {
-  const totalMinutes = Math.max(1, Math.round(totalSeconds / 60))
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-
-  if (!hours) return `${minutes} min`
-  if (!minutes) return `${hours} hr`
-  return `${hours} hr ${minutes} min`
 }
 
 function decodeRoute(preview: RoutePreview) {
@@ -54,33 +42,38 @@ function decodeRoute(preview: RoutePreview) {
 
 export function RoutePlannerPage() {
   const { runAuthenticated } = useAuth()
+  const { locale, t, localizeMessage } = useLocale()
   const [waypoints, setWaypoints] = useState<RouteLocation[]>([])
   const [plannedRoute, setPlannedRoute] = useState<PlannedRoute | null>(null)
-  const [routeName, setRouteName] = useState('My Odo route')
+  const [customRouteName, setCustomRouteName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [isPlanning, setIsPlanning] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
+  const routeName = customRouteName ?? t('planner.defaultName')
 
   const canPlan = waypoints.length >= 2 && !isPlanning
   const waypointLabels = useMemo(
     () =>
       waypoints.map((_, index) => {
-        if (index === 0) return 'Start'
-        if (index === waypoints.length - 1) return 'Finish'
-        return `Stop ${index}`
+        if (index === 0) return t('planner.start')
+        if (index === waypoints.length - 1) return t('planner.finish')
+        return t('planner.stop', { number: index })
       }),
-    [waypoints],
+    [t, waypoints],
   )
 
   function invalidatePlan() {
     setPlannedRoute(null)
+    setIsSaved(false)
     setStatus(null)
   }
 
   function addWaypoint(location: RouteLocation) {
     if (waypoints.length >= 25) {
-      setError('A route can contain at most 25 points')
+      setError(t('planner.maxPoints'))
       return
     }
 
@@ -106,7 +99,7 @@ export function RoutePlannerPage() {
 
   async function planRoute() {
     if (waypoints.length < 2) {
-      setError('Add at least a start and finish point')
+      setError(t('planner.needPoints'))
       return
     }
 
@@ -120,10 +113,11 @@ export function RoutePlannerPage() {
       )
       const coordinates = decodeRoute(preview)
       setPlannedRoute({ coordinates, preview })
-      setStatus('Your bicycle route is ready.')
+      setIsSaved(false)
+      setStatus(t('planner.readyStatus'))
     } catch (planningError: unknown) {
       setPlannedRoute(null)
-      setError(getErrorMessage(planningError))
+      setError(localizeMessage(getErrorMessage(planningError)))
     } finally {
       setIsPlanning(false)
     }
@@ -148,11 +142,31 @@ export function RoutePlannerPage() {
       link.click()
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setStatus(`${download.filename} was downloaded.`)
+      setStatus(t('planner.downloadedStatus', { filename: download.filename }))
     } catch (exportError: unknown) {
-      setError(getErrorMessage(exportError))
+      setError(localizeMessage(getErrorMessage(exportError)))
     } finally {
       setIsExporting(false)
+    }
+  }
+
+  async function saveRoute() {
+    const trimmedName = routeName.trim()
+    if (!plannedRoute || !trimmedName || isSaved) return
+
+    setIsSaving(true)
+    setError(null)
+
+    try {
+      await runAuthenticated((accessToken) =>
+        routingApi.save(accessToken, trimmedName, waypoints),
+      )
+      setIsSaved(true)
+      setStatus(t('planner.savedStatus'))
+    } catch (saveError: unknown) {
+      setError(localizeMessage(getErrorMessage(saveError)))
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -163,9 +177,9 @@ export function RoutePlannerPage() {
       <div className="route-planner-content">
         <aside className="route-planner-sidebar">
           <div className="route-planner-intro">
-            <p className="eyebrow">Route planner</p>
-            <h1>Where will you ride?</h1>
-            <p>Click the map to add a start, finish, and optional stops.</p>
+            <p className="eyebrow">{t('planner.eyebrow')}</p>
+            <h1>{t('planner.title')}</h1>
+            <p>{t('planner.description')}</p>
           </div>
 
           {error && <FormStatus tone="error">{error}</FormStatus>}
@@ -177,8 +191,8 @@ export function RoutePlannerPage() {
           >
             <div className="planner-section-heading">
               <div>
-                <span>Route points</span>
-                <h2 id="waypoint-heading">Your itinerary</h2>
+                <span>{t('planner.routePoints')}</span>
+                <h2 id="waypoint-heading">{t('planner.itinerary')}</h2>
               </div>
               {waypoints.length > 0 && (
                 <button
@@ -186,7 +200,7 @@ export function RoutePlannerPage() {
                   type="button"
                   onClick={clearRoute}
                 >
-                  Clear
+                  {t('planner.clear')}
                 </button>
               )}
             </div>
@@ -194,7 +208,7 @@ export function RoutePlannerPage() {
             {waypoints.length === 0 ? (
               <div className="waypoint-empty-state">
                 <span aria-hidden="true">+</span>
-                <p>Your first map click becomes the starting point.</p>
+                <p>{t('planner.firstPoint')}</p>
               </div>
             ) : (
               <ol className="waypoint-list">
@@ -210,7 +224,9 @@ export function RoutePlannerPage() {
                     <button
                       className="waypoint-remove"
                       type="button"
-                      aria-label={`Remove ${waypointLabels[index]}`}
+                      aria-label={t('planner.remove', {
+                        label: waypointLabels[index],
+                      })}
                       onClick={() => removeWaypoint(index)}
                     >
                       ×
@@ -226,7 +242,7 @@ export function RoutePlannerPage() {
               disabled={!canPlan}
               onClick={() => void planRoute()}
             >
-              {isPlanning ? 'Planning route…' : 'Plan bicycle route'}
+              {isPlanning ? t('planner.planning') : t('planner.plan')}
             </button>
           </section>
 
@@ -237,58 +253,77 @@ export function RoutePlannerPage() {
             >
               <div className="planner-section-heading">
                 <div>
-                  <span>Ready to ride</span>
-                  <h2 id="route-result-heading">Route summary</h2>
+                  <span>{t('planner.ready')}</span>
+                  <h2 id="route-result-heading">{t('planner.summary')}</h2>
                 </div>
               </div>
 
               <div className="route-metrics">
                 <div>
-                  <span>Distance</span>
+                  <span>{t('planner.distance')}</span>
                   <strong>
-                    {distanceFormatter.format(
-                      plannedRoute.preview.distanceMeters / 1000,
-                    )}{' '}
-                    km
+                    {formatDistance(
+                      plannedRoute.preview.distanceMeters,
+                      locale,
+                    )}
                   </strong>
                 </div>
                 <div>
-                  <span>Estimated time</span>
+                  <span>{t('planner.estimatedTime')}</span>
                   <strong>
-                    {formatDuration(plannedRoute.preview.durationSeconds)}
+                    {formatDuration(
+                      plannedRoute.preview.durationSeconds,
+                      locale,
+                    )}
                   </strong>
                 </div>
               </div>
 
               <label className="route-name-field">
-                <span>Route name</span>
+                <span>{t('planner.routeName')}</span>
                 <input
                   type="text"
                   maxLength={100}
                   value={routeName}
-                  onChange={(event) => setRouteName(event.target.value)}
+                  onChange={(event) => {
+                    setCustomRouteName(event.target.value)
+                    setIsSaved(false)
+                  }}
                 />
               </label>
-              <button
-                className="button button-secondary export-route-button"
-                type="button"
-                disabled={isExporting || !routeName.trim()}
-                onClick={() => void exportRoute()}
-              >
-                {isExporting ? 'Preparing GPX…' : 'Export GPX'}
-              </button>
-              <p className="export-hint">
-                Open the downloaded file in a GPX-compatible map app on your
-                phone.
-              </p>
+              <div className="route-result-actions">
+                <button
+                  className="button button-primary save-route-button"
+                  type="button"
+                  disabled={isSaving || isSaved || !routeName.trim()}
+                  onClick={() => void saveRoute()}
+                >
+                  {isSaving
+                    ? t('planner.saving')
+                    : isSaved
+                      ? t('planner.saved')
+                      : t('planner.save')}
+                </button>
+                <button
+                  className="button button-secondary export-route-button"
+                  type="button"
+                  disabled={isExporting || !routeName.trim()}
+                  onClick={() => void exportRoute()}
+                >
+                  {isExporting
+                    ? t('planner.preparingGpx')
+                    : t('planner.exportGpx')}
+                </button>
+              </div>
+              <p className="export-hint">{t('planner.exportHint')}</p>
             </section>
           )}
         </aside>
 
-        <section className="route-map-panel" aria-label="Bicycle route map">
+        <section className="route-map-panel" aria-label={t('planner.mapLabel')}>
           <div className="map-instruction" aria-hidden="true">
             <span>+</span>
-            Click anywhere to add a route point
+            {t('planner.mapInstruction')}
           </div>
           <RouteMap
             waypoints={waypoints}

@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { AuthSession } from '../../auth/entities/auth-session.entity.js';
+import { SavedRoute } from '../../routing/entities/saved-route.entity.js';
 
 export enum UserRole {
   ADMIN = 'admin',
@@ -51,4 +52,7 @@ export class User {
 
   @OneToMany(() => AuthSession, (session) => session.user)
   sessions!: Relation<AuthSession[]>;
+
+  @OneToMany(() => SavedRoute, (route) => route.user)
+  savedRoutes!: Relation<SavedRoute[]>;
 }
