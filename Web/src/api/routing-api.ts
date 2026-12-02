@@ -28,6 +28,12 @@ export interface RoutePreview {
   legs: RouteLeg[]
 }
 
+export type RouteProfile = 'fastest' | 'bike' | 'hybrid'
+
+export interface RouteAlternative extends RoutePreview {
+  profile: RouteProfile
+}
+
 export interface SavedRoute {
   id: string
   name: string
@@ -58,12 +64,20 @@ export const routingApi = {
   preview(
     accessToken: string,
     locations: RouteLocation[],
-    prioritizeBikeRoutes = false,
+    routeProfile?: RouteProfile,
   ) {
     return apiRequest<RoutePreview>('/routes/preview', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
-      body: JSON.stringify({ locations, prioritizeBikeRoutes }),
+      body: JSON.stringify({ locations, routeProfile }),
+    })
+  },
+
+  alternatives(accessToken: string, locations: RouteLocation[]) {
+    return apiRequest<RouteAlternative[]>('/routes/alternatives', {
+      method: 'POST',
+      headers: authenticatedHeaders(accessToken),
+      body: JSON.stringify({ locations }),
     })
   },
 
@@ -71,14 +85,14 @@ export const routingApi = {
     accessToken: string,
     name: string,
     locations: RouteLocation[],
-    prioritizeBikeRoutes = false,
+    routeProfile?: RouteProfile,
   ) {
     return apiDownload(
       '/routes/export/gpx',
       {
         method: 'POST',
         headers: authenticatedHeaders(accessToken),
-        body: JSON.stringify({ name, locations, prioritizeBikeRoutes }),
+        body: JSON.stringify({ name, locations, routeProfile }),
       },
       'odo-route.gpx',
     )
@@ -94,12 +108,12 @@ export const routingApi = {
     accessToken: string,
     name: string,
     locations: RouteLocation[],
-    prioritizeBikeRoutes = false,
+    routeProfile?: RouteProfile,
   ) {
     return apiRequest<SavedRoute>('/routes/saved', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
-      body: JSON.stringify({ name, locations, prioritizeBikeRoutes }),
+      body: JSON.stringify({ name, locations, routeProfile }),
     })
   },
 

@@ -3,6 +3,7 @@ import {
   routingApi,
   type RouteLocation,
   type RoutePreview,
+  type RouteProfile,
 } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
@@ -14,15 +15,28 @@ import { formatDistance, formatDuration } from '../lib/route-formatters'
 import { useLocale } from '../i18n/useLocale'
 
 interface PlannedRoute {
+  profile: RouteProfile
   coordinates: RouteLocation[]
   preview: RoutePreview
 }
 
-const BIKE_ROUTE_PREFERENCE_KEY = 'odo.prioritizeBikeRoutes'
-
-function readBikeRoutePreference() {
-  return window.localStorage.getItem(BIKE_ROUTE_PREFERENCE_KEY) === 'true'
+const ROUTE_COLORS: Record<RouteProfile, string> = {
+  fastest: '#d9573f',
+  bike: '#23653d',
+  hybrid: '#286f9b',
 }
+
+const ROUTE_LABEL_KEYS = {
+  fastest: 'planner.fastestRoute',
+  bike: 'planner.bikeRoute',
+  hybrid: 'planner.hybridRoute',
+} as const
+
+const ROUTE_HINT_KEYS = {
+  fastest: 'planner.fastestRouteHint',
+  bike: 'planner.bikeRouteHint',
+  hybrid: 'planner.hybridRouteHint',
+} as const
 
 function decodeRoute(preview: RoutePreview) {
   const coordinates: RouteLocation[] = []
@@ -50,7 +64,9 @@ export function RoutePlannerPage() {
   const { runAuthenticated } = useAuth()
   const { locale, t, localizeMessage } = useLocale()
   const [waypoints, setWaypoints] = useState<RouteLocation[]>([])
-  const [plannedRoute, setPlannedRoute] = useState<PlannedRoute | null>(null)
+  const [plannedRoutes, setPlannedRoutes] = useState<PlannedRoute[]>([])
+  const [selectedProfile, setSelectedProfile] =
+    useState<RouteProfile>('fastest')
   const [customRouteName, setCustomRouteName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -58,8 +74,10 @@ export function RoutePlannerPage() {
   const [isExporting, setIsExporting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
-  const [prioritizeBikeRoutes, setPrioritizeBikeRoutes] = useState(
-    readBikeRoutePreference,
+  const plannedRoute = useMemo(
+    () =>
+      plannedRoutes.find((route) => route.profile === selectedProfile) ?? null,
+    [plannedRoutes, selectedProfile],
   )
   const routeName = customRouteName ?? t('planner.defaultName')
 
@@ -75,7 +93,7 @@ export function RoutePlannerPage() {
   )
 
   function invalidatePlan() {
-    setPlannedRoute(null)
+    setPlannedRoutes([])
     setIsSaved(false)
     setStatus(null)
   }
@@ -101,7 +119,7 @@ export function RoutePlannerPage() {
 
   function clearRoute() {
     setWaypoints([])
-    setPlannedRoute(null)
+    setPlannedRoutes([])
     setStatus(null)
     setError(null)
   }
@@ -117,15 +135,21 @@ export function RoutePlannerPage() {
     setStatus(null)
 
     try {
-      const preview = await runAuthenticated((accessToken) =>
-        routingApi.preview(accessToken, waypoints, prioritizeBikeRoutes),
+      const alternatives = await runAuthenticated((accessToken) =>
+        routingApi.alternatives(accessToken, waypoints),
       )
-      const coordinates = decodeRoute(preview)
-      setPlannedRoute({ coordinates, preview })
+      setPlannedRoutes(
+        alternatives.map((preview) => ({
+          profile: preview.profile,
+          coordinates: decodeRoute(preview),
+          preview,
+        })),
+      )
+      setSelectedProfile('fastest')
       setIsSaved(false)
       setStatus(t('planner.readyStatus'))
     } catch (planningError: unknown) {
-      setPlannedRoute(null)
+      setPlannedRoutes([])
       setError(localizeMessage(getErrorMessage(planningError)))
     } finally {
       setIsPlanning(false)
@@ -145,7 +169,7 @@ export function RoutePlannerPage() {
           accessToken,
           trimmedName,
           waypoints,
-          prioritizeBikeRoutes,
+          selectedProfile,
         ),
       )
       const url = URL.createObjectURL(download.blob)
@@ -173,12 +197,7 @@ export function RoutePlannerPage() {
 
     try {
       await runAuthenticated((accessToken) =>
-        routingApi.save(
-          accessToken,
-          trimmedName,
-          waypoints,
-          prioritizeBikeRoutes,
-        ),
+        routingApi.save(accessToken, trimmedName, waypoints, selectedProfile),
       )
       setIsSaved(true)
       setStatus(t('planner.savedStatus'))
@@ -255,28 +274,6 @@ export function RoutePlannerPage() {
               </ol>
             )}
 
-            <label className="route-preference">
-              <input
-                type="checkbox"
-                checked={prioritizeBikeRoutes}
-                disabled={isPlanning}
-                onChange={(event) => {
-                  const enabled = event.target.checked
-                  setPrioritizeBikeRoutes(enabled)
-                  window.localStorage.setItem(
-                    BIKE_ROUTE_PREFERENCE_KEY,
-                    String(enabled),
-                  )
-                  invalidatePlan()
-                  setError(null)
-                }}
-              />
-              <span>
-                <strong>{t('planner.prioritizeBikeRoutes')}</strong>
-                <small>{t('planner.prioritizeBikeRoutesHint')}</small>
-              </span>
-            </label>
-
             <button
               className="button button-primary plan-route-button"
               type="button"
@@ -298,6 +295,54 @@ export function RoutePlannerPage() {
                   <h2 id="route-result-heading">{t('planner.summary')}</h2>
                 </div>
               </div>
+
+              <div
+                className="route-alternatives"
+                role="group"
+                aria-label={t('planner.chooseRoute')}
+              >
+                {plannedRoutes.map((route) => {
+                  const isSelected = route.profile === selectedProfile
+
+                  return (
+                    <button
+                      key={route.profile}
+                      className="route-alternative"
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedProfile(route.profile)
+                        setIsSaved(false)
+                      }}
+                    >
+                      <span
+                        className="route-alternative-color"
+                        style={{ backgroundColor: ROUTE_COLORS[route.profile] }}
+                        aria-hidden="true"
+                      />
+                      <span className="route-alternative-copy">
+                        <strong>{t(ROUTE_LABEL_KEYS[route.profile])}</strong>
+                        <small>{t(ROUTE_HINT_KEYS[route.profile])}</small>
+                      </span>
+                      <span className="route-alternative-metrics">
+                        <strong>
+                          {formatDuration(
+                            route.preview.durationSeconds,
+                            locale,
+                          )}
+                        </strong>
+                        <small>
+                          {formatDistance(route.preview.distanceMeters, locale)}
+                        </small>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <p className="route-safety-note">
+                {t('planner.roadAvoidanceNotice')}
+              </p>
 
               <div className="route-metrics">
                 <div>
@@ -368,8 +413,17 @@ export function RoutePlannerPage() {
           </div>
           <RouteMap
             waypoints={waypoints}
-            routeCoordinates={plannedRoute?.coordinates ?? []}
+            routes={plannedRoutes.map((route) => ({
+              profile: route.profile,
+              coordinates: route.coordinates,
+              color: ROUTE_COLORS[route.profile],
+              isSelected: route.profile === selectedProfile,
+            }))}
             onAddWaypoint={addWaypoint}
+            onSelectRoute={(profile) => {
+              setSelectedProfile(profile)
+              setIsSaved(false)
+            }}
           />
         </section>
       </div>

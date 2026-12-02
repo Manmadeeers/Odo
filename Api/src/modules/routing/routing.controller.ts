@@ -18,7 +18,9 @@ import { AccessTokenGuard } from '../auth/access-token.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthenticatedRequestUser } from '../auth/auth.types.js';
 import {
+  createRouteAlternativesSchema,
   createRouteSchema,
+  type CreateRouteAlternativesDto,
   type CreateRouteDto,
 } from './dto/create-route.dto.js';
 import {
@@ -29,6 +31,7 @@ import { saveRouteSchema, type SaveRouteDto } from './dto/save-route.dto.js';
 import { shareRouteSchema, type ShareRouteDto } from './dto/share-route.dto.js';
 import { RoutingService } from './routing.service.js';
 import type {
+  RouteAlternative,
   RoutePreview,
   SavedRouteSummary,
   SocialRouteSummary,
@@ -128,6 +131,16 @@ export class RoutingController {
     @Body({ schema: createRouteSchema }) input: CreateRouteDto,
   ): Promise<RoutePreview> {
     return this.routingService.createPreview(input);
+  }
+
+  @Post('alternatives')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  alternatives(
+    @Body({ schema: createRouteAlternativesSchema })
+    input: CreateRouteAlternativesDto,
+  ): Promise<RouteAlternative[]> {
+    return this.routingService.createAlternatives(input);
   }
 
   @Post('export/gpx')

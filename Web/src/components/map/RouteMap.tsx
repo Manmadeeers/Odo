@@ -10,13 +10,19 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet'
-import type { RouteLocation } from '../../api/routing-api'
+import type { RouteLocation, RouteProfile } from '../../api/routing-api'
 import { useLocale } from '../../i18n/useLocale'
 
 interface RouteMapProps {
-  routeCoordinates: RouteLocation[]
+  routes: Array<{
+    profile: RouteProfile
+    coordinates: RouteLocation[]
+    color: string
+    isSelected: boolean
+  }>
   waypoints: RouteLocation[]
   onAddWaypoint: (location: RouteLocation) => void
+  onSelectRoute: (profile: RouteProfile) => void
 }
 
 function MapClickHandler({
@@ -49,11 +55,16 @@ function RouteFitter({ coordinates }: { coordinates: RouteLocation[] }) {
 }
 
 export function RouteMap({
-  routeCoordinates,
+  routes,
   waypoints,
   onAddWaypoint,
+  onSelectRoute,
 }: RouteMapProps) {
   const { t } = useLocale()
+  const allRouteCoordinates = routes.flatMap((route) => route.coordinates)
+  const orderedRoutes = [...routes].sort(
+    (first, second) => Number(first.isSelected) - Number(second.isSelected),
+  )
 
   return (
     <MapContainer
@@ -73,16 +84,26 @@ export function RouteMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapClickHandler onAddWaypoint={onAddWaypoint} />
-      <RouteFitter coordinates={routeCoordinates} />
+      <RouteFitter coordinates={allRouteCoordinates} />
 
-      {routeCoordinates.length > 1 && (
-        <Polyline
-          positions={routeCoordinates.map(({ lat, lon }): [number, number] => [
-            lat,
-            lon,
-          ])}
-          pathOptions={{ color: '#23653d', opacity: 0.92, weight: 6 }}
-        />
+      {orderedRoutes.map(
+        (route) =>
+          route.coordinates.length > 1 && (
+            <Polyline
+              key={route.profile}
+              positions={route.coordinates.map(
+                ({ lat, lon }): [number, number] => [lat, lon],
+              )}
+              pathOptions={{
+                color: route.color,
+                opacity: route.isSelected ? 0.95 : 0.42,
+                weight: route.isSelected ? 7 : 5,
+              }}
+              eventHandlers={{
+                click: () => onSelectRoute(route.profile),
+              }}
+            />
+          ),
       )}
 
       {waypoints.map((waypoint, index) => (

@@ -9,13 +9,18 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { z } from 'zod';
-import type { CreateRouteDto } from './dto/create-route.dto.js';
+import type {
+  CreateRouteAlternativesDto,
+  CreateRouteDto,
+  RouteProfile,
+} from './dto/create-route.dto.js';
 import type { ExportRouteDto } from './dto/export-route.dto.js';
 import type { SaveRouteDto } from './dto/save-route.dto.js';
 import type { ShareRouteDto } from './dto/share-route.dto.js';
 import { SavedRoute } from './entities/saved-route.entity.js';
 import type {
   GpxRouteExport,
+  RouteAlternative,
   RoutePreview,
   SavedRouteSummary,
   SocialRouteSummary,
@@ -48,14 +53,31 @@ const valhallaRouteSchema = z.object({
   }),
 });
 
-const BIKE_ROUTE_COSTING_OPTIONS = {
-  bicycle_type: 'hybrid',
-  // A higher value makes shared footways less attractive while Valhalla's
-  // built-in bicycle costing still favors dedicated cycle infrastructure.
-  use_roads: 0.7,
-  avoid_bad_surfaces: 0.8,
-  steps_factor: 100,
-} as const;
+const ROUTE_PROFILES = ['fastest', 'bike', 'hybrid'] as const;
+
+const ROUTE_PROFILE_COSTING_OPTIONS = {
+  fastest: {
+    bicycle_type: 'hybrid',
+    use_roads: 0,
+    use_hills: 1,
+    avoid_bad_surfaces: 0,
+    exclude_ramp: true,
+  },
+  bike: {
+    bicycle_type: 'hybrid',
+    use_roads: 0,
+    use_hills: 0.25,
+    avoid_bad_surfaces: 0.8,
+    exclude_ramp: true,
+  },
+  hybrid: {
+    bicycle_type: 'hybrid',
+    use_roads: 0,
+    use_hills: 0.5,
+    avoid_bad_surfaces: 0.5,
+    exclude_ramp: true,
+  },
+} as const satisfies Record<RouteProfile, object>;
 
 @Injectable()
 export class RoutingService {
@@ -190,6 +212,7 @@ export class RoutingService {
 
   async createPreview(input: CreateRouteDto): Promise<RoutePreview> {
     let response: Response;
+    const routeProfile = this.getRouteProfile(input);
 
     try {
       response = await fetch(`${this.valhallaUrl}/route`, {
@@ -201,10 +224,10 @@ export class RoutingService {
         body: JSON.stringify({
           locations: input.locations,
           costing: 'bicycle',
-          ...(input.prioritizeBikeRoutes
+          ...(routeProfile
             ? {
                 costing_options: {
-                  bicycle: BIKE_ROUTE_COSTING_OPTIONS,
+                  bicycle: ROUTE_PROFILE_COSTING_OPTIONS[routeProfile],
                 },
               }
             : {}),
@@ -258,6 +281,21 @@ export class RoutingService {
         })),
       })),
     };
+  }
+
+  async createAlternatives(
+    input: CreateRouteAlternativesDto,
+  ): Promise<RouteAlternative[]> {
+    return Promise.all(
+      ROUTE_PROFILES.map(async (profile) => ({
+        profile,
+        ...(await this.createPreview({
+          locations: input.locations,
+          routeProfile: profile,
+          prioritizeBikeRoutes: false,
+        })),
+      })),
+    );
   }
 
   async createGpxExport(input: ExportRouteDto): Promise<GpxRouteExport> {
@@ -397,6 +435,11 @@ ${segments}
 
   private kilometersToMeters(kilometers: number): number {
     return Math.round(kilometers * 1000);
+  }
+
+  private getRouteProfile(input: CreateRouteDto): RouteProfile | null {
+    if (input.routeProfile) return input.routeProfile;
+    return input.prioritizeBikeRoutes ? 'bike' : null;
   }
 
   private isTimeout(error: unknown): boolean {
