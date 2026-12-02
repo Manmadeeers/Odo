@@ -10,11 +10,17 @@ import 'screens/login_page.dart';
 import 'screens/reset_password_page.dart';
 import 'screens/splash_page.dart';
 import 'theme/odo_theme.dart';
+import 'theme/theme_controller.dart';
 
 class OdoApp extends StatefulWidget {
-  const OdoApp({super.key, required this.authController});
+  const OdoApp({
+    super.key,
+    required this.authController,
+    required this.themeController,
+  });
 
   final AuthController authController;
+  final ThemeController themeController;
 
   @override
   State<OdoApp> createState() => _OdoAppState();
@@ -89,25 +95,36 @@ class _OdoAppState extends State<OdoApp> {
   void dispose() {
     _linkSubscription?.cancel();
     widget.authController.dispose();
+    widget.themeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Odo',
-      debugShowCheckedModeBanner: false,
-      navigatorKey: _navigatorKey,
-      theme: buildOdoTheme(),
-      home: AnimatedBuilder(
-        animation: widget.authController,
-        builder: (context, _) {
-          if (widget.authController.isInitializing) return const SplashPage();
-          if (widget.authController.isAuthenticated) {
-            return AccountPage(authController: widget.authController);
-          }
-          return LoginPage(authController: widget.authController);
-        },
+    return ThemeControllerScope(
+      controller: widget.themeController,
+      child: AnimatedBuilder(
+        animation: widget.themeController,
+        builder: (context, _) => MaterialApp(
+          title: 'Odo',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: _navigatorKey,
+          theme: buildOdoLightTheme(),
+          darkTheme: buildOdoDarkTheme(),
+          themeMode: widget.themeController.themeMode,
+          home: AnimatedBuilder(
+            animation: widget.authController,
+            builder: (context, _) {
+              if (widget.authController.isInitializing) {
+                return const SplashPage();
+              }
+              if (widget.authController.isAuthenticated) {
+                return AccountPage(authController: widget.authController);
+              }
+              return LoginPage(authController: widget.authController);
+            },
+          ),
+        ),
       ),
     );
   }

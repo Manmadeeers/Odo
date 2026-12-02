@@ -32,9 +32,9 @@ class ProfileStatisticsView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.query_stats_rounded,
-                color: OdoColors.success,
+                color: Theme.of(context).odoSuccess,
                 size: 56,
               ),
               const SizedBox(height: 16),
@@ -62,9 +62,9 @@ class ProfileStatisticsView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.bar_chart_rounded,
-                color: OdoColors.success,
+                color: Theme.of(context).odoSuccess,
                 size: 60,
               ),
               const SizedBox(height: 16),
@@ -106,10 +106,10 @@ class ProfileStatisticsView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
         children: [
-          const Text(
+          Text(
             'RIDE STATISTICS',
             style: TextStyle(
-              color: OdoColors.success,
+              color: Theme.of(context).odoSuccess,
               fontSize: 11,
               fontWeight: FontWeight.w900,
               letterSpacing: 1.4,
@@ -253,11 +253,14 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: featured ? OdoColors.forest : Colors.white,
-        border: Border.all(color: featured ? OdoColors.forest : OdoColors.line),
+        color: featured ? OdoColors.forest : theme.colorScheme.surface,
+        border: Border.all(
+          color: featured ? OdoColors.forest : theme.colorScheme.outline,
+        ),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -267,7 +270,9 @@ class _SummaryCard extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: featured ? OdoColors.lime : OdoColors.inkSoft,
+              color: featured
+                  ? OdoColors.lime
+                  : theme.textTheme.bodyMedium?.color,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
@@ -280,7 +285,7 @@ class _SummaryCard extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                color: featured ? Colors.white : OdoColors.ink,
+                color: featured ? Colors.white : theme.colorScheme.onSurface,
                 fontSize: 23,
                 fontWeight: FontWeight.w900,
               ),
@@ -305,11 +310,12 @@ class _StatisticsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: OdoColors.line),
+        color: theme.colorScheme.surface,
+        border: Border.all(color: theme.colorScheme.outline),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -345,11 +351,12 @@ class _PersonalBest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       children: [
         CircleAvatar(
-          backgroundColor: OdoColors.successBackground,
-          foregroundColor: OdoColors.forest,
+          backgroundColor: theme.odoSuccessContainer,
+          foregroundColor: theme.odoSuccess,
           child: Icon(icon),
         ),
         const SizedBox(width: 13),
@@ -360,8 +367,8 @@ class _PersonalBest extends StatelessWidget {
               Text(label, style: const TextStyle(fontSize: 12)),
               Text(
                 name,
-                style: const TextStyle(
-                  color: OdoColors.ink,
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.w900,
                 ),
               ),

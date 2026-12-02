@@ -12,20 +12,26 @@ class StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.isDark;
     final (foreground, background, icon) = switch (tone) {
       StatusTone.error => (
-        OdoColors.danger,
-        OdoColors.dangerBackground,
+        theme.colorScheme.error,
+        isDark
+            ? theme.colorScheme.error.withValues(alpha: 0.13)
+            : OdoColors.dangerBackground,
         Icons.error_outline_rounded,
       ),
       StatusTone.success => (
-        OdoColors.success,
-        OdoColors.successBackground,
+        theme.odoSuccess,
+        theme.odoSuccessContainer,
         Icons.check_circle_outline_rounded,
       ),
       StatusTone.info => (
-        OdoColors.info,
-        OdoColors.infoBackground,
+        theme.odoInfo,
+        isDark
+            ? theme.odoInfo.withValues(alpha: 0.13)
+            : OdoColors.infoBackground,
         Icons.info_outline_rounded,
       ),
     };

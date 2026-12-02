@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/odo_theme.dart';
+import 'theme_toggle_button.dart';
 
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
@@ -50,7 +51,7 @@ class AuthScaffold extends StatelessWidget {
                         child,
                         if (footer != null) ...[
                           const SizedBox(height: 28),
-                          const Divider(color: OdoColors.line),
+                          const Divider(),
                           const SizedBox(height: 14),
                           Center(child: footer!),
                         ],
@@ -99,6 +100,8 @@ class _StoryHeader extends StatelessWidget {
               else
                 const SizedBox(width: 48),
               const Spacer(),
+              const ThemeToggleButton(foregroundColor: Colors.white),
+              const SizedBox(width: 4),
               const OdoBrand(light: true),
             ],
           ),
@@ -157,7 +160,9 @@ class OdoBrand extends StatelessWidget {
         Text(
           'Odo',
           style: TextStyle(
-            color: light ? Colors.white : OdoColors.ink,
+            color: light
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface,
             fontSize: 21,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.8,
@@ -179,8 +184,8 @@ class Eyebrow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
-          color: OdoColors.success,
+        style: TextStyle(
+          color: Theme.of(context).odoSuccess,
           fontSize: 11,
           fontWeight: FontWeight.w900,
           letterSpacing: 1.6,

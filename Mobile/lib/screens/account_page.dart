@@ -10,6 +10,7 @@ import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/validators.dart';
+import '../widgets/theme_toggle_button.dart';
 import 'profile_routes_view.dart';
 import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
@@ -211,11 +212,10 @@ class _AccountPageState extends State<AccountPage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         titleSpacing: 20,
         title: const OdoBrand(),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             tooltip: _isLoggingOut ? 'Signing out…' : 'Sign out',
             onPressed: _isLoggingOut ? null : _logout,
@@ -234,7 +234,7 @@ class _AccountPageState extends State<AccountPage> {
           children: [
             Container(
               width: double.infinity,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
               child: Row(
                 children: [
@@ -255,10 +255,10 @@ class _AccountPageState extends State<AccountPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'YOUR PROFILE',
                           style: TextStyle(
-                            color: OdoColors.success,
+                            color: Theme.of(context).odoSuccess,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.4,
