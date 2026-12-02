@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+
+import '../auth/auth_controller.dart';
+import '../theme/odo_theme.dart';
+import '../widgets/form_widgets.dart';
+import '../widgets/validators.dart';
+
+class ProfileSecurityView extends StatefulWidget {
+  const ProfileSecurityView({super.key, required this.authController});
+
+  final AuthController authController;
+
+  @override
+  State<ProfileSecurityView> createState() => _ProfileSecurityViewState();
+}
+
+class _ProfileSecurityViewState extends State<ProfileSecurityView> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmationController = TextEditingController();
+  bool _isSubmitting = false;
+  String? _status;
+  String? _error;
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_currentPasswordController.text == _newPasswordController.text) {
+      setState(() {
+        _error =
+            'Your new password must be different from your current password';
+        _status = null;
+      });
+      return;
+    }
+    if (_newPasswordController.text != _confirmationController.text) {
+      setState(() {
+        _error = 'New passwords do not match';
+        _status = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _status = null;
+      _error = null;
+    });
+    try {
+      await widget.authController.changePassword(
+        _currentPasswordController.text,
+        _newPasswordController.text,
+      );
+      if (!mounted) return;
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmationController.clear();
+      setState(() => _status = 'Password changed successfully');
+    } catch (error) {
+      if (mounted) setState(() => _error = errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = widget.authController.user?.email ?? '';
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+      children: [
+        const Text(
+          'ACCOUNT SETTINGS',
+          style: TextStyle(
+            color: OdoColors.success,
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.4,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text('Security', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text('Manage how you sign in to $email.'),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: OdoColors.line),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A1B3423),
+                blurRadius: 22,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: OdoColors.successBackground,
+                      foregroundColor: OdoColors.forest,
+                      child: Icon(Icons.lock_outline_rounded),
+                    ),
+                    SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Password',
+                            style: TextStyle(
+                              color: OdoColors.ink,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Updating it signs out your other Odo sessions.',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                if (_status != null)
+                  StatusBanner(_status!, tone: StatusTone.success),
+                if (_error != null)
+                  StatusBanner(_error!, tone: StatusTone.error),
+                PasswordField(
+                  controller: _currentPasswordController,
+                  label: 'Current password',
+                  validator: validateNewPassword,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 16),
+                PasswordField(
+                  controller: _newPasswordController,
+                  label: 'New password',
+                  hint: 'Use at least 12 characters.',
+                  validator: validateNewPassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 16),
+                PasswordField(
+                  controller: _confirmationController,
+                  label: 'Confirm new password',
+                  validator: validateNewPassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _changePassword(),
+                ),
+                const SizedBox(height: 22),
+                SubmitButton(
+                  label: 'Update password',
+                  busyLabel: 'Updating password…',
+                  isBusy: _isSubmitting,
+                  onPressed: _changePassword,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

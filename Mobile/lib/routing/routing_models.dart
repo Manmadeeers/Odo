@@ -85,3 +85,47 @@ class RoutePreview {
   final int polylinePrecision;
   final List<RouteLeg> legs;
 }
+
+class SavedRoute {
+  const SavedRoute({
+    required this.id,
+    required this.name,
+    required this.distanceMeters,
+    required this.durationSeconds,
+    required this.waypointCount,
+    required this.createdAt,
+    required this.isShared,
+    required this.sharedAt,
+  });
+
+  factory SavedRoute.fromJson(Map<String, dynamic> json) {
+    return SavedRoute(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      distanceMeters: json['distanceMeters'] as int,
+      durationSeconds: json['durationSeconds'] as int,
+      waypointCount: json['waypointCount'] as int,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      isShared: json['isShared'] as bool,
+      sharedAt: json['sharedAt'] == null
+          ? null
+          : DateTime.parse(json['sharedAt'] as String),
+    );
+  }
+
+  final String id;
+  final String name;
+  final int distanceMeters;
+  final int durationSeconds;
+  final int waypointCount;
+  final DateTime createdAt;
+  final bool isShared;
+  final DateTime? sharedAt;
+}
+
+class GpxRouteDownload {
+  const GpxRouteDownload({required this.filename, required this.content});
+
+  final String filename;
+  final String content;
+}

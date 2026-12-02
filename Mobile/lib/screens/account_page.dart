@@ -1,72 +1,201 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../api/routing_api.dart';
 import '../auth/auth_controller.dart';
+import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
 import '../widgets/auth_scaffold.dart';
-import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
+import 'profile_routes_view.dart';
+import 'profile_security_view.dart';
+import 'profile_statistics_view.dart';
 
 class AccountPage extends StatefulWidget {
-  const AccountPage({super.key, required this.authController});
+  const AccountPage({super.key, required this.authController, this.routingApi});
 
   final AuthController authController;
+  final RoutingApi? routingApi;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
 }
 
 class _AccountPageState extends State<AccountPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _currentPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
-  final _confirmationController = TextEditingController();
-  bool _isSubmitting = false;
+  late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
+  List<SavedRoute> _routes = const [];
+  bool _isLoading = true;
   bool _isLoggingOut = false;
-  String? _status;
-  String? _error;
+  String? _loadError;
+  String? _activeRouteId;
+  int _sectionIndex = 0;
 
   @override
-  void dispose() {
-    _currentPasswordController.dispose();
-    _newPasswordController.dispose();
-    _confirmationController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _loadRoutes();
   }
 
-  Future<void> _changePassword() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_currentPasswordController.text == _newPasswordController.text) {
-      setState(() {
-        _error =
-            'Your new password must be different from your current password';
-      });
-      return;
-    }
-    if (_newPasswordController.text != _confirmationController.text) {
-      setState(() => _error = 'New passwords do not match');
-      return;
-    }
-
+  Future<void> _loadRoutes() async {
     setState(() {
-      _isSubmitting = true;
-      _status = null;
-      _error = null;
+      _isLoading = true;
+      _loadError = null;
     });
     try {
-      await widget.authController.changePassword(
-        _currentPasswordController.text,
-        _newPasswordController.text,
+      final routes = await widget.authController.runAuthenticated(
+        _routingApi.listSaved,
       );
-      if (!mounted) return;
-      _currentPasswordController.clear();
-      _newPasswordController.clear();
-      _confirmationController.clear();
-      setState(() => _status = 'Password changed successfully');
+      if (mounted) setState(() => _routes = routes);
     } catch (error) {
-      if (mounted) setState(() => _error = errorMessage(error));
+      if (mounted) setState(() => _loadError = errorMessage(error));
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _deleteRoute(SavedRoute route) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete saved route?'),
+        content: Text(
+          '“${route.name}” will be permanently removed from your profile.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: OdoColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await _runRouteAction(route.id, () async {
+      await widget.authController.runAuthenticated(
+        (token) => _routingApi.deleteSaved(token, route.id),
+      );
+      if (mounted) {
+        setState(() {
+          _routes = _routes
+              .where((candidate) => candidate.id != route.id)
+              .toList(growable: false);
+        });
+        _showMessage('“${route.name}” was deleted.');
+      }
+    });
+  }
+
+  Future<void> _toggleSharing(SavedRoute route) async {
+    final willShare = !route.isShared;
+    if (willShare) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Share this route?'),
+          content: Text(
+            'Other Odo users will be able to view “${route.name}” and '
+            'download its GPX track.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Share'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
+    await _runRouteAction(route.id, () async {
+      final updated = await widget.authController.runAuthenticated(
+        (token) => _routingApi.setSharing(token, route.id, willShare),
+      );
+      if (mounted) {
+        setState(() {
+          _routes = _routes
+              .map(
+                (candidate) => candidate.id == updated.id ? updated : candidate,
+              )
+              .toList(growable: false);
+        });
+        _showMessage(
+          willShare
+              ? '“${route.name}” is now visible in Social.'
+              : '“${route.name}” is no longer shared.',
+        );
+      }
+    });
+  }
+
+  Future<void> _exportRoute(SavedRoute route) async {
+    await _runRouteAction(route.id, () async {
+      final download = await widget.authController.runAuthenticated(
+        (token) => _routingApi.exportSavedGpx(token, route.id),
+      );
+      final directory = await getTemporaryDirectory();
+      final safeFilename = download.filename.replaceAll(
+        RegExp(r'[^A-Za-z0-9._-]'),
+        '_',
+      );
+      final file = File('${directory.path}/$safeFilename');
+      await file.writeAsString(download.content, flush: true);
+      if (!mounted) return;
+
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          title: route.name,
+          subject: '${route.name} — Odo GPX route',
+          text: 'GPX route exported from Odo.',
+          files: [XFile(file.path, mimeType: 'application/gpx+xml')],
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    });
+  }
+
+  Future<void> _runRouteAction(
+    String routeId,
+    Future<void> Function() action,
+  ) async {
+    setState(() => _activeRouteId = routeId);
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) _showMessage(errorMessage(error), isError: true);
+    } finally {
+      if (mounted) setState(() => _activeRouteId = null);
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? OdoColors.danger : OdoColors.forest,
+        ),
+      );
   }
 
   Future<void> _logout() async {
@@ -77,122 +206,130 @@ class _AccountPageState extends State<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
+    final email = widget.authController.user?.email ?? '';
+    final initial = email.isEmpty ? 'O' : email.substring(0, 1).toUpperCase();
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
-        titleSpacing: 22,
+        titleSpacing: 20,
         title: const OdoBrand(),
         actions: [
-          TextButton.icon(
+          IconButton(
+            tooltip: _isLoggingOut ? 'Signing out…' : 'Sign out',
             onPressed: _isLoggingOut ? null : _logout,
             icon: _isLoggingOut
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
+                ? const SizedBox.square(
+                    dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.logout_rounded),
-            label: Text(_isLoggingOut ? 'Signing out…' : 'Sign out'),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 36, 24, 48),
+        child: Column(
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 580),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Eyebrow('Account'),
-                    Text(
-                      'Your Odo profile',
-                      style: Theme.of(context).textTheme.displaySmall,
+            Container(
+              width: double.infinity,
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: OdoColors.forest,
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        color: OdoColors.lime,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Signed in as ${widget.authController.user?.email ?? ''}',
-                    ),
-                    const SizedBox(height: 34),
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: OdoColors.line),
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0D1B3423),
-                            blurRadius: 30,
-                            offset: Offset(0, 14),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'YOUR PROFILE',
+                          style: TextStyle(
+                            color: OdoColors.success,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.4,
                           ),
-                        ],
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Eyebrow('Security'),
-                            Text(
-                              'Change password',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Updating it signs out your other Odo sessions.',
-                            ),
-                            const SizedBox(height: 22),
-                            if (_status != null)
-                              StatusBanner(_status!, tone: StatusTone.success),
-                            if (_error != null)
-                              StatusBanner(_error!, tone: StatusTone.error),
-                            PasswordField(
-                              controller: _currentPasswordController,
-                              label: 'Current password',
-                              validator: validateNewPassword,
-                              autofillHints: const [AutofillHints.password],
-                              textInputAction: TextInputAction.next,
-                            ),
-                            const SizedBox(height: 16),
-                            PasswordField(
-                              controller: _newPasswordController,
-                              label: 'New password',
-                              hint: 'Use at least 12 characters.',
-                              validator: validateNewPassword,
-                              autofillHints: const [AutofillHints.newPassword],
-                              textInputAction: TextInputAction.next,
-                            ),
-                            const SizedBox(height: 16),
-                            PasswordField(
-                              controller: _confirmationController,
-                              label: 'Confirm new password',
-                              validator: validateNewPassword,
-                              autofillHints: const [AutofillHints.newPassword],
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _changePassword(),
-                            ),
-                            const SizedBox(height: 22),
-                            SubmitButton(
-                              label: 'Change password',
-                              busyLabel: 'Changing password…',
-                              isBusy: _isSubmitting,
-                              onPressed: _changePassword,
-                            ),
-                          ],
                         ),
-                      ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Ready for the next ride?',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                        Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _sectionIndex,
+                children: [
+                  ProfileRoutesView(
+                    routes: _routes,
+                    isLoading: _isLoading,
+                    error: _loadError,
+                    activeRouteId: _activeRouteId,
+                    onRefresh: _loadRoutes,
+                    onRetry: _loadRoutes,
+                    onDelete: _deleteRoute,
+                    onToggleSharing: _toggleSharing,
+                    onExport: _exportRoute,
+                  ),
+                  ProfileStatisticsView(
+                    routes: _routes,
+                    isLoading: _isLoading,
+                    error: _loadError,
+                    onRefresh: _loadRoutes,
+                    onRetry: _loadRoutes,
+                  ),
+                  ProfileSecurityView(authController: widget.authController),
+                ],
               ),
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _sectionIndex,
+        onDestinationSelected: (index) => setState(() => _sectionIndex = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.route_outlined),
+            selectedIcon: Icon(Icons.route_rounded),
+            label: 'My routes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart_rounded),
+            label: 'Statistics',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shield_outlined),
+            selectedIcon: Icon(Icons.shield_rounded),
+            label: 'Security',
+          ),
+        ],
       ),
     );
   }

@@ -4,6 +4,11 @@ Flutter client for the Odo authentication API. It mirrors the web workflow:
 registration, email verification and resend, login, session refresh, password
 recovery/reset, password change, and logout.
 
+The signed-in profile also mirrors the web account area: users can browse,
+refresh, share, export, and delete saved routes, review route-based riding
+statistics, and manage their password. GPX exports open the platform share
+sheet so they can be saved or sent directly to another mapping app.
+
 The routing API client also supports the shared `prioritizeBikeRoutes`
 preference. It defaults to `false` for backward compatibility and can be
 enabled by a future mobile route-planning screen to match the Web behavior.
