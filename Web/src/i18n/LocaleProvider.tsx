@@ -27,6 +27,8 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'Shared route not found': 'error.sharedRouteNotFound',
   'The routing service is unavailable': 'error.routingUnavailable',
   'The routing service could not respond': 'error.routingFailed',
+  'At least two route points must be at different locations':
+    'planner.pointsOverlap',
   'New password must be different from the current password':
     'error.differentPassword',
   'User not found': 'error.userNotFound',

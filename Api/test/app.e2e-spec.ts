@@ -1,9 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from '../src/app.module.js';
+import { createHttpLoggingAdapter } from '../src/common/http-logging.js';
 
 describe('Health endpoint (e2e)', () => {
   let app: NestFastifyApplication | undefined;
@@ -14,7 +12,7 @@ describe('Health endpoint (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication<NestFastifyApplication>(
-      new FastifyAdapter(),
+      createHttpLoggingAdapter(),
     );
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -32,6 +30,7 @@ describe('Health endpoint (e2e)', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
+    expect(response.headers['x-request-id']).toBeTypeOf('string');
   });
 
   afterEach(async () => {

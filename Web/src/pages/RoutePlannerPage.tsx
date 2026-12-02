@@ -3,6 +3,7 @@ import {
   routingApi,
   type RouteLocation,
   type RoutePreview,
+  type RouteProfile,
 } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
@@ -14,9 +15,28 @@ import { formatDistance, formatDuration } from '../lib/route-formatters'
 import { useLocale } from '../i18n/useLocale'
 
 interface PlannedRoute {
+  profile: RouteProfile
   coordinates: RouteLocation[]
   preview: RoutePreview
 }
+
+const ROUTE_COLORS: Record<RouteProfile, string> = {
+  fastest: '#d9573f',
+  bike: '#23653d',
+  hybrid: '#286f9b',
+}
+
+const ROUTE_LABEL_KEYS = {
+  fastest: 'planner.fastestRoute',
+  bike: 'planner.bikeRoute',
+  hybrid: 'planner.hybridRoute',
+} as const
+
+const ROUTE_HINT_KEYS = {
+  fastest: 'planner.fastestRouteHint',
+  bike: 'planner.bikeRouteHint',
+  hybrid: 'planner.hybridRouteHint',
+} as const
 
 function decodeRoute(preview: RoutePreview) {
   const coordinates: RouteLocation[] = []
@@ -40,11 +60,23 @@ function decodeRoute(preview: RoutePreview) {
   return coordinates
 }
 
+function allWaypointsOverlap(waypoints: RouteLocation[]) {
+  if (waypoints.length < 2) return false
+
+  const [firstWaypoint] = waypoints
+  return waypoints.every(
+    (waypoint) =>
+      waypoint.lat === firstWaypoint.lat && waypoint.lon === firstWaypoint.lon,
+  )
+}
+
 export function RoutePlannerPage() {
   const { runAuthenticated } = useAuth()
   const { locale, t, localizeMessage } = useLocale()
   const [waypoints, setWaypoints] = useState<RouteLocation[]>([])
-  const [plannedRoute, setPlannedRoute] = useState<PlannedRoute | null>(null)
+  const [plannedRoutes, setPlannedRoutes] = useState<PlannedRoute[]>([])
+  const [selectedProfile, setSelectedProfile] =
+    useState<RouteProfile>('fastest')
   const [customRouteName, setCustomRouteName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -52,9 +84,15 @@ export function RoutePlannerPage() {
   const [isExporting, setIsExporting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
+  const plannedRoute = useMemo(
+    () =>
+      plannedRoutes.find((route) => route.profile === selectedProfile) ?? null,
+    [plannedRoutes, selectedProfile],
+  )
   const routeName = customRouteName ?? t('planner.defaultName')
 
-  const canPlan = waypoints.length >= 2 && !isPlanning
+  const canPlan =
+    waypoints.length >= 2 && !allWaypointsOverlap(waypoints) && !isPlanning
   const waypointLabels = useMemo(
     () =>
       waypoints.map((_, index) => {
@@ -66,7 +104,7 @@ export function RoutePlannerPage() {
   )
 
   function invalidatePlan() {
-    setPlannedRoute(null)
+    setPlannedRoutes([])
     setIsSaved(false)
     setStatus(null)
   }
@@ -77,22 +115,26 @@ export function RoutePlannerPage() {
       return
     }
 
-    setWaypoints((current) => [...current, location])
+    const nextWaypoints = [...waypoints, location]
+    setWaypoints(nextWaypoints)
     invalidatePlan()
-    setError(null)
+    setError(
+      allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
+    )
   }
 
   function removeWaypoint(index: number) {
-    setWaypoints((current) =>
-      current.filter((_, position) => position !== index),
-    )
+    const nextWaypoints = waypoints.filter((_, position) => position !== index)
+    setWaypoints(nextWaypoints)
     invalidatePlan()
-    setError(null)
+    setError(
+      allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
+    )
   }
 
   function clearRoute() {
     setWaypoints([])
-    setPlannedRoute(null)
+    setPlannedRoutes([])
     setStatus(null)
     setError(null)
   }
@@ -103,20 +145,31 @@ export function RoutePlannerPage() {
       return
     }
 
+    if (allWaypointsOverlap(waypoints)) {
+      setError(t('planner.pointsOverlap'))
+      return
+    }
+
     setIsPlanning(true)
     setError(null)
     setStatus(null)
 
     try {
-      const preview = await runAuthenticated((accessToken) =>
-        routingApi.preview(accessToken, waypoints),
+      const alternatives = await runAuthenticated((accessToken) =>
+        routingApi.alternatives(accessToken, waypoints),
       )
-      const coordinates = decodeRoute(preview)
-      setPlannedRoute({ coordinates, preview })
+      setPlannedRoutes(
+        alternatives.map((preview) => ({
+          profile: preview.profile,
+          coordinates: decodeRoute(preview),
+          preview,
+        })),
+      )
+      setSelectedProfile('fastest')
       setIsSaved(false)
       setStatus(t('planner.readyStatus'))
     } catch (planningError: unknown) {
-      setPlannedRoute(null)
+      setPlannedRoutes([])
       setError(localizeMessage(getErrorMessage(planningError)))
     } finally {
       setIsPlanning(false)
@@ -132,7 +185,12 @@ export function RoutePlannerPage() {
 
     try {
       const download = await runAuthenticated((accessToken) =>
-        routingApi.exportGpx(accessToken, trimmedName, waypoints),
+        routingApi.exportGpx(
+          accessToken,
+          trimmedName,
+          waypoints,
+          selectedProfile,
+        ),
       )
       const url = URL.createObjectURL(download.blob)
       const link = document.createElement('a')
@@ -159,7 +217,7 @@ export function RoutePlannerPage() {
 
     try {
       await runAuthenticated((accessToken) =>
-        routingApi.save(accessToken, trimmedName, waypoints),
+        routingApi.save(accessToken, trimmedName, waypoints, selectedProfile),
       )
       setIsSaved(true)
       setStatus(t('planner.savedStatus'))
@@ -258,6 +316,54 @@ export function RoutePlannerPage() {
                 </div>
               </div>
 
+              <div
+                className="route-alternatives"
+                role="group"
+                aria-label={t('planner.chooseRoute')}
+              >
+                {plannedRoutes.map((route) => {
+                  const isSelected = route.profile === selectedProfile
+
+                  return (
+                    <button
+                      key={route.profile}
+                      className="route-alternative"
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedProfile(route.profile)
+                        setIsSaved(false)
+                      }}
+                    >
+                      <span
+                        className="route-alternative-color"
+                        style={{ backgroundColor: ROUTE_COLORS[route.profile] }}
+                        aria-hidden="true"
+                      />
+                      <span className="route-alternative-copy">
+                        <strong>{t(ROUTE_LABEL_KEYS[route.profile])}</strong>
+                        <small>{t(ROUTE_HINT_KEYS[route.profile])}</small>
+                      </span>
+                      <span className="route-alternative-metrics">
+                        <strong>
+                          {formatDuration(
+                            route.preview.durationSeconds,
+                            locale,
+                          )}
+                        </strong>
+                        <small>
+                          {formatDistance(route.preview.distanceMeters, locale)}
+                        </small>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <p className="route-safety-note">
+                {t('planner.roadAvoidanceNotice')}
+              </p>
+
               <div className="route-metrics">
                 <div>
                   <span>{t('planner.distance')}</span>
@@ -327,8 +433,17 @@ export function RoutePlannerPage() {
           </div>
           <RouteMap
             waypoints={waypoints}
-            routeCoordinates={plannedRoute?.coordinates ?? []}
+            routes={plannedRoutes.map((route) => ({
+              profile: route.profile,
+              coordinates: route.coordinates,
+              color: ROUTE_COLORS[route.profile],
+              isSelected: route.profile === selectedProfile,
+            }))}
             onAddWaypoint={addWaypoint}
+            onSelectRoute={(profile) => {
+              setSelectedProfile(profile)
+              setIsSaved(false)
+            }}
           />
         </section>
       </div>

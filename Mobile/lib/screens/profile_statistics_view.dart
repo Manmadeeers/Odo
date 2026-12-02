@@ -1,0 +1,376 @@
+import 'package:flutter/material.dart';
+
+import '../profile/profile_formatters.dart';
+import '../routing/routing_models.dart';
+import '../theme/odo_theme.dart';
+
+class ProfileStatisticsView extends StatelessWidget {
+  const ProfileStatisticsView({
+    super.key,
+    required this.routes,
+    required this.isLoading,
+    required this.error,
+    required this.onRefresh,
+    required this.onRetry,
+  });
+
+  final List<SavedRoute> routes;
+  final bool isLoading;
+  final String? error;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.query_stats_rounded,
+                color: OdoColors.success,
+                size: 56,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Statistics could not be loaded',
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 20),
+              FilledButton.tonal(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (routes.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.bar_chart_rounded,
+                color: OdoColors.success,
+                size: 60,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No statistics yet',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Save a route to start building your riding overview.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final totalDistance = routes.fold<int>(
+      0,
+      (total, route) => total + route.distanceMeters,
+    );
+    final totalDuration = routes.fold<int>(
+      0,
+      (total, route) => total + route.durationSeconds,
+    );
+    final longestRoute = _largest(routes, (route) => route.distanceMeters);
+    final longestRide = _largest(routes, (route) => route.durationSeconds);
+    final recent = routes.take(8).toList().reversed.toList(growable: false);
+    final recentMaximum = recent.fold<int>(
+      1,
+      (largest, route) =>
+          route.distanceMeters > largest ? route.distanceMeters : largest,
+    );
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
+        children: [
+          const Text(
+            'RIDE STATISTICS',
+            style: TextStyle(
+              color: OdoColors.success,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.4,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Your riding overview',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'A snapshot built from every route saved to your profile.',
+          ),
+          const SizedBox(height: 22),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.42,
+            children: [
+              _SummaryCard(
+                label: 'TOTAL DISTANCE',
+                value: formatDistance(totalDistance),
+                featured: true,
+              ),
+              _SummaryCard(label: 'SAVED ROUTES', value: '${routes.length}'),
+              _SummaryCard(
+                label: 'ESTIMATED TIME',
+                value: formatDuration(totalDuration),
+              ),
+              _SummaryCard(
+                label: 'AVERAGE ROUTE',
+                value: formatDistance(totalDistance / routes.length),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _StatisticsPanel(
+            title: 'Personal bests',
+            child: Column(
+              children: [
+                _PersonalBest(
+                  icon: Icons.route_rounded,
+                  label: 'Longest route',
+                  name: longestRoute.name,
+                  value: formatDistance(longestRoute.distanceMeters),
+                ),
+                const Divider(height: 28),
+                _PersonalBest(
+                  icon: Icons.timer_outlined,
+                  label: 'Longest estimated ride',
+                  name: longestRide.name,
+                  value: formatDuration(longestRide.durationSeconds),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _StatisticsPanel(
+            title: 'Recent distance',
+            subtitle: 'Your eight most recently saved routes.',
+            child: SizedBox(
+              height: 190,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final route in recent)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Tooltip(
+                          message:
+                              '${route.name}: ${formatDistance(route.distanceMeters)}',
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                formatDistance(route.distanceMeters),
+                                maxLines: 1,
+                                overflow: TextOverflow.fade,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Flexible(
+                                child: FractionallySizedBox(
+                                  heightFactor:
+                                      (route.distanceMeters / recentMaximum)
+                                          .clamp(0.08, 1),
+                                  alignment: Alignment.bottomCenter,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: OdoColors.lime,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(6),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  SavedRoute _largest(
+    List<SavedRoute> candidates,
+    int Function(SavedRoute route) readValue,
+  ) {
+    return candidates.reduce(
+      (largest, route) =>
+          readValue(route) > readValue(largest) ? route : largest,
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.label,
+    required this.value,
+    this.featured = false,
+  });
+
+  final String label;
+  final String value;
+  final bool featured;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: featured ? OdoColors.forest : Colors.white,
+        border: Border.all(color: featured ? OdoColors.forest : OdoColors.line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: featured ? OdoColors.lime : OdoColors.inkSoft,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 7),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: featured ? Colors.white : OdoColors.ink,
+                fontSize: 23,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatisticsPanel extends StatelessWidget {
+  const _StatisticsPanel({
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: OdoColors.line),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+          ),
+          if (subtitle != null) ...[const SizedBox(height: 3), Text(subtitle!)],
+          const SizedBox(height: 18),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonalBest extends StatelessWidget {
+  const _PersonalBest({
+    required this.icon,
+    required this.label,
+    required this.name,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String name;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        CircleAvatar(
+          backgroundColor: OdoColors.successBackground,
+          foregroundColor: OdoColors.forest,
+          child: Icon(icon),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 12)),
+              Text(
+                name,
+                style: const TextStyle(
+                  color: OdoColors.ink,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+      ],
+    );
+  }
+}

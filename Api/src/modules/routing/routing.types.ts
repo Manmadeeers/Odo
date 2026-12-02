@@ -26,6 +26,12 @@ export interface RoutePreview {
   legs: RouteLeg[];
 }
 
+export type RouteProfile = 'fastest' | 'bike' | 'hybrid';
+
+export interface RouteAlternative extends RoutePreview {
+  profile: RouteProfile;
+}
+
 export interface GpxRouteExport {
   content: string;
   contentType: 'application/gpx+xml; charset=utf-8';

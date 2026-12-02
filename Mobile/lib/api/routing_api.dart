@@ -16,6 +16,7 @@ class RoutingApi {
   Future<RoutePreview> preview({
     required String accessToken,
     required List<RoutePoint> locations,
+    bool prioritizeBikeRoutes = false,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/routes/preview');
 
@@ -31,6 +32,7 @@ class RoutingApi {
             },
             body: jsonEncode({
               'locations': locations.map((point) => point.toJson()).toList(),
+              'prioritizeBikeRoutes': prioritizeBikeRoutes,
             }),
           )
           .timeout(const Duration(seconds: 20));
@@ -69,6 +71,126 @@ class RoutingApi {
     }
   }
 
+  Future<List<SavedRoute>> listSaved(String accessToken) async {
+    final response = await _request(
+      'GET',
+      '/routes/saved',
+      accessToken: accessToken,
+    );
+    final decoded = _decodeBody(response.body);
+    if (decoded is! List<dynamic>) {
+      throw const ApiException(0, 'The Odo server returned invalid routes.');
+    }
+
+    try {
+      return decoded
+          .map((item) => SavedRoute.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false);
+    } on Object {
+      throw const ApiException(0, 'The Odo server returned invalid routes.');
+    }
+  }
+
+  Future<void> deleteSaved(String accessToken, String routeId) async {
+    await _request(
+      'DELETE',
+      '/routes/saved/$routeId',
+      accessToken: accessToken,
+    );
+  }
+
+  Future<SavedRoute> setSharing(
+    String accessToken,
+    String routeId,
+    bool isShared,
+  ) async {
+    final response = await _request(
+      'PATCH',
+      '/routes/saved/$routeId/share',
+      accessToken: accessToken,
+      body: {'isShared': isShared},
+    );
+    final decoded = _decodeBody(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(0, 'The Odo server returned an invalid route.');
+    }
+    try {
+      return SavedRoute.fromJson(decoded);
+    } on Object {
+      throw const ApiException(0, 'The Odo server returned an invalid route.');
+    }
+  }
+
+  Future<GpxRouteDownload> exportSavedGpx(
+    String accessToken,
+    String routeId,
+  ) async {
+    final response = await _request(
+      'POST',
+      '/routes/saved/$routeId/export/gpx',
+      accessToken: accessToken,
+    );
+    return GpxRouteDownload(
+      filename: _downloadFilename(response) ?? 'odo-route.gpx',
+      content: response.body,
+    );
+  }
+
+  Future<http.Response> _request(
+    String method,
+    String path, {
+    required String accessToken,
+    Map<String, dynamic>? body,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $accessToken',
+      if (body != null) 'Content-Type': 'application/json',
+    };
+
+    try {
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          response.statusCode,
+          _errorMessage(_decodeBody(response.body)),
+        );
+      }
+      return response;
+    } on SocketException {
+      throw const ApiException(
+        0,
+        'Unable to reach Odo. Check your connection and try again.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        0,
+        'Odo took too long to respond. Please try again.',
+      );
+    } on FormatException {
+      throw const ApiException(0, 'The Odo server address is invalid.');
+    } catch (error) {
+      if (error is ApiException) rethrow;
+      throw const ApiException(
+        0,
+        'Unable to reach Odo. Check your connection and try again.',
+      );
+    }
+  }
+
+  String? _downloadFilename(http.Response response) {
+    final disposition = response.headers['content-disposition'];
+    if (disposition == null) return null;
+    final match = RegExp(r'filename="?([^";]+)').firstMatch(disposition);
+    return match?.group(1);
+  }
+
   Object? _decodeBody(String body) {
     if (body.isEmpty) return null;
     try {
@@ -87,6 +209,6 @@ class RoutingApi {
       final error = body['error'];
       if (error is String && error.isNotEmpty) return error;
     }
-    return 'Unable to calculate a bicycle route';
+    return 'Something went wrong';
   }
 }

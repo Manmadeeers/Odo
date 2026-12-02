@@ -44,7 +44,7 @@ class AuthController extends ChangeNotifier {
   Future<void> logout() async {
     try {
       if (_session != null) {
-        await _runAuthenticated((token) => api.logout(token));
+        await runAuthenticated((token) => api.logout(token));
       }
     } catch (_) {
       // Local sign-out must still succeed when the API is unavailable.
@@ -57,12 +57,14 @@ class AuthController extends ChangeNotifier {
     String currentPassword,
     String newPassword,
   ) async {
-    await _runAuthenticated(
+    await runAuthenticated(
       (token) => api.changePassword(token, currentPassword, newPassword),
     );
   }
 
-  Future<T> _runAuthenticated<T>(
+  /// Runs an API operation with the current access token and retries it once
+  /// after refreshing the session when the token has expired.
+  Future<T> runAuthenticated<T>(
     Future<T> Function(String accessToken) operation,
   ) async {
     var session = _session ?? await _refreshStoredSession();

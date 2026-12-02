@@ -106,6 +106,107 @@ describe('RoutingService', () => {
     });
   });
 
+  it('applies bike-oriented costing when the legacy preference is enabled', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify(valhallaResponse), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createService().createPreview({
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      prioritizeBikeRoutes: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://valhalla:8002/route',
+      expect.objectContaining({
+        body: JSON.stringify({
+          locations: [
+            { lat: 53.9006, lon: 27.559 },
+            { lat: 53.9111, lon: 27.5733 },
+          ],
+          costing: 'bicycle',
+          costing_options: {
+            bicycle: {
+              bicycle_type: 'hybrid',
+              use_roads: 0,
+              use_hills: 0.25,
+              avoid_bad_surfaces: 0.8,
+              exclude_ramp: true,
+            },
+          },
+          units: 'kilometers',
+          language: 'en-US',
+          directions_type: 'instructions',
+        }),
+      }),
+    );
+  });
+
+  it('generates fastest, bike-oriented, and hybrid alternatives', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify(valhallaResponse), { status: 200 }),
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const alternatives = await createService().createAlternatives({
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+    });
+
+    expect(alternatives.map(({ profile }) => profile)).toEqual([
+      'fastest',
+      'bike',
+      'hybrid',
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const costingOptions = fetchMock.mock.calls.map(([, request]) => {
+      if (typeof request?.body !== 'string') {
+        throw new Error('Expected the Valhalla request body to be JSON');
+      }
+      const body = JSON.parse(request.body) as {
+        costing_options: { bicycle: unknown };
+      };
+      return body.costing_options.bicycle;
+    });
+
+    expect(costingOptions).toEqual([
+      {
+        bicycle_type: 'hybrid',
+        use_roads: 0,
+        use_hills: 1,
+        avoid_bad_surfaces: 0,
+        exclude_ramp: true,
+      },
+      {
+        bicycle_type: 'hybrid',
+        use_roads: 0,
+        use_hills: 0.25,
+        avoid_bad_surfaces: 0.8,
+        exclude_ramp: true,
+      },
+      {
+        bicycle_type: 'hybrid',
+        use_roads: 0,
+        use_hills: 0.5,
+        avoid_bad_surfaces: 0.5,
+        exclude_ramp: true,
+      },
+    ]);
+  });
+
   it('exports the bicycle route as a safe GPX 1.1 document', async () => {
     vi.stubGlobal(
       'fetch',

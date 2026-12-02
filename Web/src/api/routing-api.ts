@@ -28,6 +28,12 @@ export interface RoutePreview {
   legs: RouteLeg[]
 }
 
+export type RouteProfile = 'fastest' | 'bike' | 'hybrid'
+
+export interface RouteAlternative extends RoutePreview {
+  profile: RouteProfile
+}
+
 export interface SavedRoute {
   id: string
   name: string
@@ -55,21 +61,38 @@ function authenticatedHeaders(accessToken: string) {
 }
 
 export const routingApi = {
-  preview(accessToken: string, locations: RouteLocation[]) {
+  preview(
+    accessToken: string,
+    locations: RouteLocation[],
+    routeProfile?: RouteProfile,
+  ) {
     return apiRequest<RoutePreview>('/routes/preview', {
+      method: 'POST',
+      headers: authenticatedHeaders(accessToken),
+      body: JSON.stringify({ locations, routeProfile }),
+    })
+  },
+
+  alternatives(accessToken: string, locations: RouteLocation[]) {
+    return apiRequest<RouteAlternative[]>('/routes/alternatives', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
       body: JSON.stringify({ locations }),
     })
   },
 
-  exportGpx(accessToken: string, name: string, locations: RouteLocation[]) {
+  exportGpx(
+    accessToken: string,
+    name: string,
+    locations: RouteLocation[],
+    routeProfile?: RouteProfile,
+  ) {
     return apiDownload(
       '/routes/export/gpx',
       {
         method: 'POST',
         headers: authenticatedHeaders(accessToken),
-        body: JSON.stringify({ name, locations }),
+        body: JSON.stringify({ name, locations, routeProfile }),
       },
       'odo-route.gpx',
     )
@@ -81,11 +104,16 @@ export const routingApi = {
     })
   },
 
-  save(accessToken: string, name: string, locations: RouteLocation[]) {
+  save(
+    accessToken: string,
+    name: string,
+    locations: RouteLocation[],
+    routeProfile?: RouteProfile,
+  ) {
     return apiRequest<SavedRoute>('/routes/saved', {
       method: 'POST',
       headers: authenticatedHeaders(accessToken),
-      body: JSON.stringify({ name, locations }),
+      body: JSON.stringify({ name, locations, routeProfile }),
     })
   },
 
