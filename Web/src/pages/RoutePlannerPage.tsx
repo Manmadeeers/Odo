@@ -60,6 +60,16 @@ function decodeRoute(preview: RoutePreview) {
   return coordinates
 }
 
+function allWaypointsOverlap(waypoints: RouteLocation[]) {
+  if (waypoints.length < 2) return false
+
+  const [firstWaypoint] = waypoints
+  return waypoints.every(
+    (waypoint) =>
+      waypoint.lat === firstWaypoint.lat && waypoint.lon === firstWaypoint.lon,
+  )
+}
+
 export function RoutePlannerPage() {
   const { runAuthenticated } = useAuth()
   const { locale, t, localizeMessage } = useLocale()
@@ -81,7 +91,8 @@ export function RoutePlannerPage() {
   )
   const routeName = customRouteName ?? t('planner.defaultName')
 
-  const canPlan = waypoints.length >= 2 && !isPlanning
+  const canPlan =
+    waypoints.length >= 2 && !allWaypointsOverlap(waypoints) && !isPlanning
   const waypointLabels = useMemo(
     () =>
       waypoints.map((_, index) => {
@@ -104,17 +115,21 @@ export function RoutePlannerPage() {
       return
     }
 
-    setWaypoints((current) => [...current, location])
+    const nextWaypoints = [...waypoints, location]
+    setWaypoints(nextWaypoints)
     invalidatePlan()
-    setError(null)
+    setError(
+      allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
+    )
   }
 
   function removeWaypoint(index: number) {
-    setWaypoints((current) =>
-      current.filter((_, position) => position !== index),
-    )
+    const nextWaypoints = waypoints.filter((_, position) => position !== index)
+    setWaypoints(nextWaypoints)
     invalidatePlan()
-    setError(null)
+    setError(
+      allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
+    )
   }
 
   function clearRoute() {
@@ -127,6 +142,11 @@ export function RoutePlannerPage() {
   async function planRoute() {
     if (waypoints.length < 2) {
       setError(t('planner.needPoints'))
+      return
+    }
+
+    if (allWaypointsOverlap(waypoints)) {
+      setError(t('planner.pointsOverlap'))
       return
     }
 

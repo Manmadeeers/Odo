@@ -205,6 +205,8 @@ const en = {
   'planner.remove': 'Remove {label}',
   'planner.maxPoints': 'A route can contain at most 25 points',
   'planner.needPoints': 'Add at least a start and finish point',
+  'planner.pointsOverlap':
+    'A route needs movement. Add at least one point at a different location.',
   'planner.prioritizeBikeRoutes': 'Prioritize bike routes',
   'planner.prioritizeBikeRoutesHint':
     'Prefer dedicated cycling infrastructure and roads over shared pedestrian paths. The route may be longer.',
@@ -481,6 +483,8 @@ const ru: Record<TranslationKey, string> = {
   'planner.remove': 'Удалить: {label}',
   'planner.maxPoints': 'Маршрут может содержать не более 25 точек',
   'planner.needPoints': 'Добавьте хотя бы старт и финиш',
+  'planner.pointsOverlap':
+    'Маршрут должен проходить некоторое расстояние. Добавьте хотя бы одну точку в другом месте.',
   'planner.prioritizeBikeRoutes': 'Приоритет веломаршрутам',
   'planner.prioritizeBikeRoutesHint':
     'Предпочитать велоинфраструктуру и дороги общим пешеходным дорожкам. Маршрут может стать длиннее.',

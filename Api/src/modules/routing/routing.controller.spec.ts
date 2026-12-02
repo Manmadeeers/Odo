@@ -1,5 +1,7 @@
 import type { FastifyReply } from 'fastify';
+import { createRouteAlternativesSchema } from './dto/create-route.dto.js';
 import { exportRouteSchema } from './dto/export-route.dto.js';
+import { saveRouteSchema } from './dto/save-route.dto.js';
 import { RoutingController } from './routing.controller.js';
 import type { RoutingService } from './routing.service.js';
 
@@ -51,5 +53,34 @@ describe('RoutingController', () => {
       name: 'Odo bicycle route',
       prioritizeBikeRoutes: false,
     });
+  });
+
+  it('rejects fully overlapping routes but accepts a closed loop', () => {
+    const overlappingLocations = [locations[0], locations[0]];
+    const closedLoopLocations = [locations[0], locations[1], locations[0]];
+
+    expect(
+      createRouteAlternativesSchema.safeParse({
+        locations: overlappingLocations,
+      }).success,
+    ).toBe(false);
+    expect(
+      exportRouteSchema.safeParse({
+        locations: overlappingLocations,
+        name: 'Invalid route',
+      }).success,
+    ).toBe(false);
+    expect(
+      saveRouteSchema.safeParse({
+        locations: overlappingLocations,
+        name: 'Invalid route',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createRouteAlternativesSchema.safeParse({
+        locations: closedLoopLocations,
+      }).success,
+    ).toBe(true);
   });
 });
