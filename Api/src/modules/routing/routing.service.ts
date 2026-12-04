@@ -23,6 +23,7 @@ import type {
   RouteAlternative,
   RoutePreview,
   SavedRouteSummary,
+  SavedRouteDetail,
   SocialRouteSummary,
 } from './routing.types.js';
 
@@ -102,6 +103,21 @@ export class RoutingService {
     });
 
     return routes.map((route) => this.toSavedRouteSummary(route));
+  }
+
+  async getSavedRoute(
+    userId: string,
+    routeId: string,
+  ): Promise<SavedRouteDetail> {
+    const route = await this.savedRoutesRepository.findOneBy({
+      id: routeId,
+      userId,
+    });
+    if (!route) throw new NotFoundException('Saved route not found');
+    return {
+      ...this.toSavedRouteSummary(route),
+      encodedPolylines: route.encodedPolylines,
+    };
   }
 
   async saveRoute(

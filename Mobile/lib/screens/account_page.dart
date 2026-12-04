@@ -14,6 +14,7 @@ import '../widgets/theme_toggle_button.dart';
 import 'profile_routes_view.dart';
 import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
+import 'ride_home_view.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.authController, this.routingApi});
@@ -232,59 +233,68 @@ class _AccountPageState extends State<AccountPage> {
       body: SafeArea(
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              color: Theme.of(context).colorScheme.surface,
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: OdoColors.forest,
-                    child: Text(
-                      initial,
-                      style: const TextStyle(
-                        color: OdoColors.lime,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
+            if (_sectionIndex != 0)
+              Container(
+                width: double.infinity,
+                color: Theme.of(context).colorScheme.surface,
+                padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: OdoColors.forest,
+                      child: Text(
+                        initial,
+                        style: const TextStyle(
+                          color: OdoColors.lime,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'YOUR PROFILE',
-                          style: TextStyle(
-                            color: Theme.of(context).odoSuccess,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.4,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'YOUR PROFILE',
+                            style: TextStyle(
+                              color: Theme.of(context).odoSuccess,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.4,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Ready for the next ride?',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        Text(
-                          email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                          const SizedBox(height: 3),
+                          Text(
+                            'Ready for the next ride?',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                          Text(
+                            email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: IndexedStack(
                 index: _sectionIndex,
                 children: [
+                  RideHomeView(
+                    authController: widget.authController,
+                    routingApi: _routingApi,
+                    routes: _routes,
+                    routesLoading: _isLoading,
+                    routesError: _loadError,
+                    onRefreshRoutes: _loadRoutes,
+                  ),
                   ProfileRoutesView(
                     routes: _routes,
                     isLoading: _isLoading,
@@ -314,6 +324,11 @@ class _AccountPageState extends State<AccountPage> {
         selectedIndex: _sectionIndex,
         onDestinationSelected: (index) => setState(() => _sectionIndex = index),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map_rounded),
+            label: 'Ride',
+          ),
           NavigationDestination(
             icon: Icon(Icons.route_outlined),
             selectedIcon: Icon(Icons.route_rounded),

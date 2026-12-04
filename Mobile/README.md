@@ -4,6 +4,12 @@ Flutter client for the Odo authentication API. It mirrors the web workflow:
 registration, email verification and resend, login, session refresh, password
 recovery/reset, password change, and logout.
 
+The signed-in home page is map-first. Riders can record a new route, pause and
+resume it, finish it into a saved activity, or select a planned route created in
+the web application and follow it on the map. Active rides survive app restarts,
+continue in the background, and completed rides stay queued locally until they
+can sync to the API.
+
 The signed-in profile also mirrors the web account area: users can browse,
 refresh, share, export, and delete saved routes, review route-based riding
 statistics, and manage their password. GPX exports open the platform share
@@ -29,6 +35,17 @@ Android emulator but is not the laptop address from a physical phone.
 
 Local HTTP traffic is enabled for development. Use an HTTPS API URL for a
 production build.
+
+Before testing ride tracking against an existing database, run the API migration:
+
+```sh
+cd Api
+npm run migration:run
+```
+
+Android may ask for location and notification access separately. Background
+location can also be enabled from the app's system settings. On iOS, choose
+Always Allow when you want an active ride to continue with the screen locked.
 
 ## Email links
 

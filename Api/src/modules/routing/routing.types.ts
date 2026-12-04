@@ -49,6 +49,10 @@ export interface SavedRouteSummary {
   sharedAt: Date | null;
 }
 
+export interface SavedRouteDetail extends SavedRouteSummary {
+  encodedPolylines: string[];
+}
+
 export interface SocialRouteSummary {
   id: string;
   name: string;

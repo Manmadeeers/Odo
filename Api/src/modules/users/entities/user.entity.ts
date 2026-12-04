@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { AuthSession } from '../../auth/entities/auth-session.entity.js';
 import { SavedRoute } from '../../routing/entities/saved-route.entity.js';
+import { TrackedActivity } from '../../activities/entities/tracked-activity.entity.js';
 
 export enum UserRole {
   ADMIN = 'admin',
@@ -55,4 +56,7 @@ export class User {
 
   @OneToMany(() => SavedRoute, (route) => route.user)
   savedRoutes!: Relation<SavedRoute[]>;
+
+  @OneToMany(() => TrackedActivity, (activity) => activity.user)
+  trackedActivities!: Relation<TrackedActivity[]>;
 }

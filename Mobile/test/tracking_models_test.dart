@@ -1,0 +1,48 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:odo_mobile/tracking/tracking_models.dart';
+
+void main() {
+  final startedAt = DateTime.utc(2026, 12, 4, 8);
+
+  TrackedPoint point(double latitude, double longitude, int seconds) {
+    return TrackedPoint(
+      latitude: latitude,
+      longitude: longitude,
+      recordedAt: startedAt.add(Duration(seconds: seconds)),
+      accuracyMeters: 4,
+    );
+  }
+
+  test('accumulates route distance and excludes paused time', () {
+    var draft = RideDraft.start(clientId: 'client', now: startedAt);
+    draft = draft.addPoint(point(53.9000, 27.5600, 0));
+    draft = draft.addPoint(point(53.9010, 27.5600, 60));
+    draft = draft.pause(startedAt.add(const Duration(minutes: 2)));
+
+    expect(draft.distanceMeters, closeTo(111.2, 1));
+    expect(draft.elapsedSeconds(startedAt.add(const Duration(hours: 1))), 120);
+
+    draft = draft.resume(startedAt.add(const Duration(hours: 1)));
+    expect(
+      draft.elapsedSeconds(
+        startedAt.add(const Duration(hours: 1, seconds: 30)),
+      ),
+      150,
+    );
+  });
+
+  test('round-trips an active ride through JSON', () {
+    final draft = RideDraft.start(
+      clientId: 'fda9c762-4b1f-48bb-9134-132f807993bf',
+      now: startedAt,
+      plannedRouteId: '67e45f89-a530-4904-b18d-68ca0edfb090',
+      plannedRouteName: 'River loop',
+    ).addPoint(point(53.9, 27.56, 0));
+
+    final restored = RideDraft.fromJson(draft.toJson());
+
+    expect(restored.clientId, draft.clientId);
+    expect(restored.plannedRouteName, 'River loop');
+    expect(restored.points, hasLength(1));
+  });
+}

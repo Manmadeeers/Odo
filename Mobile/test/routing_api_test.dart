@@ -55,6 +55,33 @@ void main() {
     expect(route.isShared, isTrue);
   });
 
+  test('loads the geometry for a selected planned route', () async {
+    final api = RoutingApi(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/routes/saved/070f8a43-92ef-4efb-9701-651d8d85c414',
+        );
+        return http.Response(
+          jsonEncode({
+            ...routeJson,
+            'encodedPolylines': ['??A@'],
+          }),
+          200,
+        );
+      }),
+    );
+
+    final detail = await api.getSaved(
+      'access-token',
+      routeJson['id']! as String,
+    );
+
+    expect(detail.route.name, 'Morning loop');
+    expect(detail.encodedPolylines, ['??A@']);
+  });
+
   test('reads the GPX filename from content disposition', () async {
     final api = RoutingApi(
       client: MockClient((request) async {

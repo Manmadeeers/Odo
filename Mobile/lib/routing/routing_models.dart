@@ -5,6 +5,11 @@ class RoutePoint {
   final double longitude;
 
   Map<String, double> toJson() => {'lat': latitude, 'lon': longitude};
+
+  factory RoutePoint.fromJson(Map<String, dynamic> json) => RoutePoint(
+    latitude: (json['lat'] as num).toDouble(),
+    longitude: (json['lon'] as num).toDouble(),
+  );
 }
 
 class RouteManeuver {
@@ -121,6 +126,21 @@ class SavedRoute {
   final DateTime createdAt;
   final bool isShared;
   final DateTime? sharedAt;
+}
+
+class SavedRouteDetail {
+  const SavedRouteDetail({required this.route, required this.encodedPolylines});
+
+  factory SavedRouteDetail.fromJson(Map<String, dynamic> json) {
+    return SavedRouteDetail(
+      route: SavedRoute.fromJson(json),
+      encodedPolylines: (json['encodedPolylines'] as List<dynamic>)
+          .cast<String>(),
+    );
+  }
+
+  final SavedRoute route;
+  final List<String> encodedPolylines;
 }
 
 class GpxRouteDownload {
