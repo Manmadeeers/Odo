@@ -103,5 +103,6 @@ class LocationService {
     accuracyMeters: position.accuracy,
     altitudeMeters: position.altitude,
     speedMetersPerSecond: position.speed < 0 ? null : position.speed,
+    headingDegrees: position.headingAccuracy > 0 ? position.heading : null,
   );
 }

@@ -10,6 +10,13 @@ the web application and follow it on the map. Active rides survive app restarts,
 continue in the background, and completed rides stay queued locally until they
 can sync to the API.
 
+When a planned route is loaded, riders can switch from the full map to Odo's
+high-contrast Glance view. Route mode presents a heading-up breadcrumb line,
+the next significant bend, remaining distance, and journey progress. Compass
+mode points directly toward the destination for freeform riding. Bend cues are
+derived from the saved route geometry; they are not street-name turn-by-turn
+instructions.
+
 The signed-in profile also mirrors the web account area: users can browse,
 refresh, share, export, and delete saved routes, review route-based riding
 statistics, and manage their password. GPX exports open the platform share

@@ -8,6 +8,7 @@ class TrackedPoint {
     required this.accuracyMeters,
     this.altitudeMeters,
     this.speedMetersPerSecond,
+    this.headingDegrees,
   });
 
   factory TrackedPoint.fromJson(Map<String, dynamic> json) => TrackedPoint(
@@ -17,6 +18,7 @@ class TrackedPoint {
     accuracyMeters: (json['accuracyMeters'] as num).toDouble(),
     altitudeMeters: (json['altitudeMeters'] as num?)?.toDouble(),
     speedMetersPerSecond: (json['speedMetersPerSecond'] as num?)?.toDouble(),
+    headingDegrees: (json['headingDegrees'] as num?)?.toDouble(),
   );
 
   final double latitude;
@@ -25,6 +27,7 @@ class TrackedPoint {
   final double accuracyMeters;
   final double? altitudeMeters;
   final double? speedMetersPerSecond;
+  final double? headingDegrees;
 
   Map<String, Object?> toJson() => {
     'lat': latitude,
@@ -33,6 +36,7 @@ class TrackedPoint {
     'accuracyMeters': accuracyMeters,
     'altitudeMeters': altitudeMeters,
     'speedMetersPerSecond': speedMetersPerSecond,
+    'headingDegrees': headingDegrees,
   };
 }
 

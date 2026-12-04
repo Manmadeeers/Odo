@@ -15,6 +15,7 @@ import '../theme/odo_theme.dart';
 import '../tracking/activity_store.dart';
 import '../tracking/location_service.dart';
 import '../tracking/tracking_models.dart';
+import '../widgets/glance_navigator.dart';
 
 class RideHomeView extends StatefulWidget {
   const RideHomeView({
@@ -61,6 +62,8 @@ class _RideHomeViewState extends State<RideHomeView> {
   bool _mapReady = false;
   String? _locationMessage;
   LocationSettingsTarget? _locationSettingsTarget;
+  bool _showGlanceNavigator = false;
+  GlanceNavigationMode _glanceMode = GlanceNavigationMode.route;
 
   @override
   void initState() {
@@ -522,101 +525,129 @@ class _RideHomeViewState extends State<RideHomeView> {
 
     return Stack(
       children: [
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: current == null ? _fallbackCenter : _latLng(current),
-            initialZoom: 13,
-            onMapReady: () {
-              _mapReady = true;
-              if (current != null) _mapController.move(_latLng(current), 15.5);
-            },
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.odo.odo_mobile',
+        if (_showGlanceNavigator && _plannedPoints.isNotEmpty)
+          GlanceNavigator(
+            route: _plannedPoints,
+            currentPoint: current,
+            recordedPoints: draft?.points ?? const [],
+            routeName:
+                draft?.plannedRouteName ??
+                _selectedRoute?.name ??
+                'Planned route',
+            mode: _glanceMode,
+            onModeChanged: (mode) => setState(() => _glanceMode = mode),
+          )
+        else
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: current == null
+                  ? _fallbackCenter
+                  : _latLng(current),
+              initialZoom: 13,
+              onMapReady: () {
+                _mapReady = true;
+                if (current != null) {
+                  _mapController.move(_latLng(current), 15.5);
+                }
+              },
             ),
-            if (_plannedPoints.isNotEmpty)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: _plannedPoints,
-                    color: OdoColors.info.withValues(alpha: 0.85),
-                    strokeWidth: 6,
-                    borderColor: Colors.white.withValues(alpha: 0.8),
-                    borderStrokeWidth: 2,
-                  ),
-                ],
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.odo.odo_mobile',
               ),
-            if (recordedPoints.length > 1)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: recordedPoints,
-                    color: OdoColors.forest,
-                    strokeWidth: 7,
-                    borderColor: OdoColors.lime,
-                    borderStrokeWidth: 2,
-                  ),
-                ],
-              ),
-            if (current != null)
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: _latLng(current),
-                    width: 42,
-                    height: 42,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: OdoColors.forest,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 4),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black26, blurRadius: 8),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.navigation_rounded,
-                        size: 20,
-                        color: OdoColors.lime,
+              if (_plannedPoints.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _plannedPoints,
+                      color: OdoColors.info.withValues(alpha: 0.85),
+                      strokeWidth: 6,
+                      borderColor: Colors.white.withValues(alpha: 0.8),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+              if (recordedPoints.length > 1)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: recordedPoints,
+                      color: OdoColors.forest,
+                      strokeWidth: 7,
+                      borderColor: OdoColors.lime,
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+              if (current != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _latLng(current),
+                      width: 42,
+                      height: 42,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: OdoColors.forest,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 8),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.navigation_rounded,
+                          size: 20,
+                          color: OdoColors.lime,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            const Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.only(right: 8, bottom: 210),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: Color(0xBFFFFFFF)),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    child: Text(
-                      '© OpenStreetMap contributors',
-                      style: TextStyle(fontSize: 9, color: Colors.black87),
+                  ],
+                ),
+              const Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 8, bottom: 210),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xBFFFFFFF)),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      child: Text(
+                        '© OpenStreetMap contributors',
+                        style: TextStyle(fontSize: 9, color: Colors.black87),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-        Positioned(
-          top: 14,
-          right: 14,
-          child: FloatingActionButton.small(
-            heroTag: 'recenter-map',
-            tooltip: 'Center on my location',
-            onPressed: () => _locateUser(moveMap: true),
-            child: const Icon(Icons.my_location_rounded),
+            ],
           ),
-        ),
-        if (_locationMessage != null)
+        if (_plannedPoints.isNotEmpty)
           Positioned(
             top: 14,
+            left: 14,
+            child: _DisplayModeButton(
+              showGlanceNavigator: _showGlanceNavigator,
+              onPressed: () =>
+                  setState(() => _showGlanceNavigator = !_showGlanceNavigator),
+            ),
+          ),
+        if (!_showGlanceNavigator)
+          Positioned(
+            top: 14,
+            right: 14,
+            child: FloatingActionButton.small(
+              heroTag: 'recenter-map',
+              tooltip: 'Center on my location',
+              onPressed: () => _locateUser(moveMap: true),
+              child: const Icon(Icons.my_location_rounded),
+            ),
+          ),
+        if (_locationMessage != null)
+          Positioned(
+            top: _plannedPoints.isEmpty ? 14 : 64,
             left: 14,
             right: 72,
             child: Material(
@@ -657,6 +688,7 @@ class _RideHomeViewState extends State<RideHomeView> {
             onClearPlannedRoute: () => setState(() {
               _selectedRoute = null;
               _plannedPoints = const [];
+              _showGlanceNavigator = false;
             }),
             onPause: _pauseRide,
             onResume: _resumeRide,
@@ -674,6 +706,59 @@ class _RideHomeViewState extends State<RideHomeView> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _DisplayModeButton extends StatelessWidget {
+  const _DisplayModeButton({
+    required this.showGlanceNavigator,
+    required this.onPressed,
+  });
+
+  final bool showGlanceNavigator;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: showGlanceNavigator
+          ? OdoColors.lime
+          : Theme.of(context).colorScheme.surface,
+      elevation: 5,
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                showGlanceNavigator
+                    ? Icons.map_outlined
+                    : Icons.explore_rounded,
+                size: 18,
+                color: showGlanceNavigator
+                    ? OdoColors.forestDeep
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                showGlanceNavigator ? 'Map view' : 'Glance view',
+                style: TextStyle(
+                  color: showGlanceNavigator
+                      ? OdoColors.forestDeep
+                      : Theme.of(context).colorScheme.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

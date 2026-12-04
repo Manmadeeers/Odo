@@ -10,6 +10,7 @@ void main() {
       longitude: longitude,
       recordedAt: startedAt.add(Duration(seconds: seconds)),
       accuracyMeters: 4,
+      headingDegrees: 87,
     );
   }
 
@@ -44,5 +45,6 @@ void main() {
     expect(restored.clientId, draft.clientId);
     expect(restored.plannedRouteName, 'River loop');
     expect(restored.points, hasLength(1));
+    expect(restored.points.single.headingDegrees, 87);
   });
 }
