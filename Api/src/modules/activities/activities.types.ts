@@ -18,4 +18,5 @@ export interface ActivitySummary {
   distanceMeters: number;
   pointCount: number;
   createdAt: Date;
+  status: 'completed';
 }

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Repository } from 'typeorm';
-import { SavedRoute } from './entities/saved-route.entity.js';
+import { SavedRoute, SavedRouteStatus } from './entities/saved-route.entity.js';
 import { RoutingService } from './routing.service.js';
 
 const valhallaResponse = {
@@ -261,6 +261,8 @@ describe('RoutingService', () => {
       distanceMeters: 5420,
       durationSeconds: 1180,
       encodedPolylines: ['??A@'],
+      status: SavedRouteStatus.PLANNED,
+      completedAt: null,
       createdAt: new Date('2026-11-29T08:00:00.000Z'),
       isShared: false,
       sharedAt: null,
@@ -284,6 +286,8 @@ describe('RoutingService', () => {
         distanceMeters: 5420,
         durationSeconds: 1180,
         encodedPolylines: ['??A@'],
+        status: SavedRouteStatus.PLANNED,
+        completedAt: null,
       }),
     );
     expect(result).toEqual({
@@ -293,6 +297,8 @@ describe('RoutingService', () => {
       durationSeconds: 1180,
       waypointCount: 2,
       createdAt: savedRoute.createdAt,
+      status: SavedRouteStatus.PLANNED,
+      completedAt: null,
       isShared: false,
       sharedAt: null,
     });
@@ -310,6 +316,8 @@ describe('RoutingService', () => {
       distanceMeters: 5420,
       durationSeconds: 1180,
       encodedPolylines: ['??A@'],
+      status: SavedRouteStatus.PLANNED,
+      completedAt: null,
       createdAt: new Date('2026-11-29T08:00:00.000Z'),
       isShared: false,
       sharedAt: null,

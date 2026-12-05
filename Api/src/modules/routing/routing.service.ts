@@ -17,7 +17,7 @@ import type {
 import type { ExportRouteDto } from './dto/export-route.dto.js';
 import type { SaveRouteDto } from './dto/save-route.dto.js';
 import type { ShareRouteDto } from './dto/share-route.dto.js';
-import { SavedRoute } from './entities/saved-route.entity.js';
+import { SavedRoute, SavedRouteStatus } from './entities/saved-route.entity.js';
 import type {
   GpxRouteExport,
   RouteAlternative,
@@ -133,6 +133,8 @@ export class RoutingService {
         distanceMeters: preview.distanceMeters,
         durationSeconds: preview.durationSeconds,
         encodedPolylines: preview.legs.map((leg) => leg.encodedPolyline),
+        status: SavedRouteStatus.PLANNED,
+        completedAt: null,
         isShared: false,
         sharedAt: null,
       }),
@@ -485,6 +487,8 @@ ${segments}
       durationSeconds: route.durationSeconds,
       waypointCount: route.locations.length,
       createdAt: route.createdAt,
+      status: route.status ?? SavedRouteStatus.PLANNED,
+      completedAt: route.completedAt ?? null,
       isShared: route.isShared ?? false,
       sharedAt: route.sharedAt ?? null,
     };

@@ -151,8 +151,20 @@ class _SavedRouteCard extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text('Saved ${formatSavedDate(route.createdAt)}'),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _RouteStatusBadge(status: route.status),
+                        Text(
+                          route.completedAt == null
+                              ? 'Saved ${formatSavedDate(route.createdAt)}'
+                              : 'Completed ${formatSavedDate(route.completedAt!)}',
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -209,6 +221,36 @@ class _SavedRouteCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RouteStatusBadge extends StatelessWidget {
+  const _RouteStatusBadge({required this.status});
+
+  final SavedRouteStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = status == SavedRouteStatus.completed;
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: completed
+            ? theme.odoSuccessContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        completed ? 'COMPLETED' : 'PLANNED',
+        style: TextStyle(
+          color: completed ? theme.odoSuccess : theme.colorScheme.onSurface,
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.7,
+        ),
       ),
     );
   }

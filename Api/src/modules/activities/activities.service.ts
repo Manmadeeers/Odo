@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { SavedRoute } from '../routing/entities/saved-route.entity.js';
+import {
+  SavedRoute,
+  SavedRouteStatus,
+} from '../routing/entities/saved-route.entity.js';
 import type { CreateActivityDto } from './dto/create-activity.dto.js';
 import { TrackedActivity } from './entities/tracked-activity.entity.js';
 import type { ActivitySummary } from './activities.types.js';
@@ -31,10 +34,18 @@ export class ActivitiesService {
       userId,
       clientId: input.clientId,
     });
-    if (existing) return this.toSummary(existing);
+    if (existing) {
+      await this.completePlannedRoute(
+        userId,
+        existing.plannedRouteId,
+        existing.finishedAt,
+      );
+      return this.toSummary(existing);
+    }
 
+    let plannedRoute: SavedRoute | null = null;
     if (input.plannedRouteId) {
-      const plannedRoute = await this.savedRoutesRepository.findOneBy({
+      plannedRoute = await this.savedRoutesRepository.findOneBy({
         id: input.plannedRouteId,
         userId,
       });
@@ -54,7 +65,31 @@ export class ActivitiesService {
         points: input.points,
       }),
     );
+    await this.completePlannedRoute(
+      userId,
+      activity.plannedRouteId,
+      activity.finishedAt,
+      plannedRoute,
+    );
     return this.toSummary(activity);
+  }
+
+  private async completePlannedRoute(
+    userId: string,
+    routeId: string | null,
+    finishedAt: Date,
+    knownRoute?: SavedRoute | null,
+  ): Promise<void> {
+    if (!routeId) return;
+    const route =
+      knownRoute ??
+      (await this.savedRoutesRepository.findOneBy({ id: routeId, userId }));
+    if (!route) throw new NotFoundException('Planned route not found');
+    if (route.status === SavedRouteStatus.COMPLETED) return;
+
+    route.status = SavedRouteStatus.COMPLETED;
+    route.completedAt = finishedAt;
+    await this.savedRoutesRepository.save(route);
   }
 
   private toSummary(activity: TrackedActivity): ActivitySummary {
@@ -69,6 +104,7 @@ export class ActivitiesService {
       distanceMeters: activity.distanceMeters,
       pointCount: activity.points.length,
       createdAt: activity.createdAt,
+      status: 'completed',
     };
   }
 }

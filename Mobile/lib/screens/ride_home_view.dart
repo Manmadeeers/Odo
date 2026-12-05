@@ -268,6 +268,8 @@ class _RideHomeViewState extends State<RideHomeView> {
     if (!mounted) return;
     setState(() {
       _draft = null;
+      _selectedRoute = null;
+      _plannedPoints = const [];
       _isFinishing = false;
     });
 
@@ -359,6 +361,9 @@ class _RideHomeViewState extends State<RideHomeView> {
           )
           .toList(growable: false);
       await _store.saveCompleted(updated);
+      if (ride.plannedRouteId != null) {
+        unawaited(widget.onRefreshRoutes());
+      }
       return true;
     } on Object {
       return false;
@@ -387,7 +392,7 @@ class _RideHomeViewState extends State<RideHomeView> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Text(
-                  'Choose a planned route',
+                  'Choose a saved route',
                   style: Theme.of(sheetContext).textTheme.headlineSmall,
                 ),
               ),
@@ -1064,7 +1069,7 @@ class _EmptyRoutePicker extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               error == null
-                  ? 'No planned routes yet'
+                  ? 'No saved routes yet'
                   : 'Routes could not be loaded',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,

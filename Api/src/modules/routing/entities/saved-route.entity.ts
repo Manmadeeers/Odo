@@ -11,6 +11,11 @@ import {
 import { User } from '../../users/entities/user.entity.js';
 import type { RouteLocation } from '../routing.types.js';
 
+export enum SavedRouteStatus {
+  PLANNED = 'planned',
+  COMPLETED = 'completed',
+}
+
 @Entity({ name: 'saved_routes' })
 @Index('idx_saved_routes_user_created_at', ['userId', 'createdAt'])
 @Index('idx_saved_routes_shared_at', ['sharedAt'], {
@@ -39,6 +44,16 @@ export class SavedRoute {
 
   @Column({ name: 'encoded_polylines', type: 'jsonb' })
   encodedPolylines!: string[];
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    default: SavedRouteStatus.PLANNED,
+  })
+  status!: SavedRouteStatus;
+
+  @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
+  completedAt!: Date | null;
 
   @Column({ name: 'is_shared', type: 'boolean', default: false })
   isShared!: boolean;

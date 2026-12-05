@@ -41,6 +41,8 @@ export interface SavedRoute {
   durationSeconds: number
   waypointCount: number
   createdAt: string
+  status: 'planned' | 'completed'
+  completedAt: string | null
   isShared: boolean
   sharedAt: string | null
 }

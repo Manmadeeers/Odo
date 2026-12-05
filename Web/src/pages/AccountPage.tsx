@@ -191,12 +191,28 @@ export function AccountPage() {
                       <div className="saved-route-title-row">
                         <div>
                           <h3>{route.name}</h3>
+                          <span
+                            className={`saved-route-status ${route.status}`}
+                          >
+                            {t(
+                              route.status === 'completed'
+                                ? 'account.completed'
+                                : 'account.planned',
+                            )}
+                          </span>
                           <p>
-                            {t('account.savedDate', {
-                              date: dateFormatter.format(
-                                new Date(route.createdAt),
-                              ),
-                            })}
+                            {t(
+                              route.completedAt
+                                ? 'account.completedDate'
+                                : 'account.savedDate',
+                              {
+                                date: dateFormatter.format(
+                                  new Date(
+                                    route.completedAt ?? route.createdAt,
+                                  ),
+                                ),
+                              },
+                            )}
                           </p>
                         </div>
                         <button
