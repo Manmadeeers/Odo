@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/odo_theme.dart';
 import '../widgets/auth_scaffold.dart';
 
 class SplashPage extends StatelessWidget {
@@ -8,9 +7,8 @@ class SplashPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: OdoColors.paper,
-      body: SafeArea(
+    return Scaffold(
+      body: const SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -20,10 +18,7 @@ class SplashPage extends StatelessWidget {
               SizedBox(
                 width: 25,
                 height: 25,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  color: OdoColors.forest,
-                ),
+                child: CircularProgressIndicator(strokeWidth: 3),
               ),
               SizedBox(height: 12),
               Text('Loading your account…'),

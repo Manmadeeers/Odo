@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:odo_mobile/api/routing_api.dart';
+import 'package:odo_mobile/routing/routing_models.dart';
 
 void main() {
   const routeJson = {
@@ -13,6 +14,8 @@ void main() {
     'durationSeconds': 2700,
     'waypointCount': 3,
     'createdAt': '2026-12-02T08:30:00.000Z',
+    'status': 'planned',
+    'completedAt': null,
     'isShared': false,
     'sharedAt': null,
   };
@@ -31,6 +34,7 @@ void main() {
 
     expect(routes, hasLength(1));
     expect(routes.single.name, 'Morning loop');
+    expect(routes.single.status, SavedRouteStatus.planned);
   });
 
   test('updates route sharing', () async {
@@ -53,6 +57,33 @@ void main() {
     );
 
     expect(route.isShared, isTrue);
+  });
+
+  test('loads the geometry for a selected planned route', () async {
+    final api = RoutingApi(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/routes/saved/070f8a43-92ef-4efb-9701-651d8d85c414',
+        );
+        return http.Response(
+          jsonEncode({
+            ...routeJson,
+            'encodedPolylines': ['??A@'],
+          }),
+          200,
+        );
+      }),
+    );
+
+    final detail = await api.getSaved(
+      'access-token',
+      routeJson['id']! as String,
+    );
+
+    expect(detail.route.name, 'Morning loop');
+    expect(detail.encodedPolylines, ['??A@']);
   });
 
   test('reads the GPX filename from content disposition', () async {

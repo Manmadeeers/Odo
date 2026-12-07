@@ -1,0 +1,1092 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../api/activities_api.dart';
+import '../api/routing_api.dart';
+import '../auth/auth_controller.dart';
+import '../profile/profile_formatters.dart';
+import '../routing/polyline6.dart';
+import '../routing/routing_models.dart';
+import '../theme/odo_theme.dart';
+import '../tracking/activity_store.dart';
+import '../tracking/location_service.dart';
+import '../tracking/tracking_models.dart';
+import '../widgets/glance_navigator.dart';
+
+class RideHomeView extends StatefulWidget {
+  const RideHomeView({
+    super.key,
+    required this.authController,
+    required this.routingApi,
+    required this.routes,
+    required this.routesLoading,
+    required this.routesError,
+    required this.onRefreshRoutes,
+    this.activitiesApi,
+    this.locationService,
+  });
+
+  final AuthController authController;
+  final RoutingApi routingApi;
+  final List<SavedRoute> routes;
+  final bool routesLoading;
+  final String? routesError;
+  final Future<void> Function() onRefreshRoutes;
+  final ActivitiesApi? activitiesApi;
+  final LocationService? locationService;
+
+  @override
+  State<RideHomeView> createState() => _RideHomeViewState();
+}
+
+class _RideHomeViewState extends State<RideHomeView> {
+  static const _fallbackCenter = LatLng(53.9006, 27.5590);
+
+  final _mapController = MapController();
+  late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
+  late final _locationService = widget.locationService ?? LocationService();
+  late final _store = ActivityStore(userId: widget.authController.user!.id);
+
+  StreamSubscription<TrackedPoint>? _positionSubscription;
+  Timer? _clock;
+  RideDraft? _draft;
+  TrackedPoint? _currentPoint;
+  SavedRoute? _selectedRoute;
+  List<LatLng> _plannedPoints = const [];
+  bool _isPreparing = false;
+  bool _isFinishing = false;
+  bool _mapReady = false;
+  String? _locationMessage;
+  LocationSettingsTarget? _locationSettingsTarget;
+  bool _showGlanceNavigator = false;
+  GlanceNavigationMode _glanceMode = GlanceNavigationMode.route;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    final draft = await _store.loadActive();
+    if (!mounted) return;
+    setState(() => _draft = draft);
+    if (draft?.plannedRouteId != null) {
+      final route = widget.routes
+          .where((candidate) => candidate.id == draft!.plannedRouteId)
+          .firstOrNull;
+      if (route != null) await _loadPlannedRoute(route, fit: false);
+    }
+    if (draft?.status == RideStatus.recording) {
+      await _resumeLocationStream(addInitialPoint: false);
+      _startClock();
+    } else {
+      await _locateUser(moveMap: true);
+    }
+    unawaited(_syncPending());
+  }
+
+  Future<void> _locateUser({required bool moveMap}) async {
+    try {
+      final point = await _locationService.current();
+      if (!mounted) return;
+      setState(() {
+        _currentPoint = point;
+        _locationMessage = null;
+        _locationSettingsTarget = null;
+      });
+      if (moveMap && _mapReady) {
+        _mapController.move(_latLng(point), 15.5);
+      }
+    } on LocationTrackingException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _locationMessage = error.message;
+        _locationSettingsTarget = error.settingsTarget;
+      });
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _locationMessage = 'Your location is unavailable right now.';
+          _locationSettingsTarget = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _resumeLocationStream({required bool addInitialPoint}) async {
+    try {
+      final point = await _locationService.current();
+      if (!mounted) return;
+      setState(() {
+        _currentPoint = point;
+        _locationMessage = null;
+        _locationSettingsTarget = null;
+      });
+      if (addInitialPoint) await _acceptPoint(point);
+      await _positionSubscription?.cancel();
+      _positionSubscription = _locationService.watch().listen(
+        _acceptPoint,
+        onError: (Object _) {
+          if (mounted) {
+            setState(() {
+              _locationMessage =
+                  'GPS signal was lost. Odo will continue when it returns.';
+              _locationSettingsTarget = null;
+            });
+          }
+        },
+      );
+    } on LocationTrackingException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _locationMessage = error.message;
+        _locationSettingsTarget = error.settingsTarget;
+      });
+      rethrow;
+    }
+  }
+
+  Future<void> _acceptPoint(TrackedPoint point) async {
+    if (!mounted) return;
+    setState(() => _currentPoint = point);
+    final draft = _draft;
+    if (draft == null || draft.status != RideStatus.recording) return;
+    if (point.accuracyMeters > 50 && draft.points.isNotEmpty) return;
+
+    final previous = draft.points.isEmpty ? null : draft.points.last;
+    if (previous != null) {
+      final distance = distanceBetween(previous, point);
+      final elapsed = point.recordedAt
+          .difference(previous.recordedAt)
+          .inSeconds;
+      if (distance < 3 && elapsed < 20) return;
+      if (elapsed > 0 && distance / elapsed > 40) return;
+    }
+
+    final updated = draft.addPoint(point);
+    setState(() => _draft = updated);
+    await _store.saveActive(updated);
+  }
+
+  Future<void> _startRide({SavedRoute? plannedRoute}) async {
+    setState(() => _isPreparing = true);
+    try {
+      final now = DateTime.now();
+      final draft = RideDraft.start(
+        clientId: _newClientId(),
+        now: now,
+        plannedRouteId: plannedRoute?.id,
+        plannedRouteName: plannedRoute?.name,
+      );
+      setState(() => _draft = draft);
+      await _store.saveActive(draft);
+      await _resumeLocationStream(addInitialPoint: true);
+      _startClock();
+    } on Object {
+      if (_draft?.points.isEmpty ?? false) {
+        await _store.clearActive();
+        if (mounted) setState(() => _draft = null);
+      }
+    } finally {
+      if (mounted) setState(() => _isPreparing = false);
+    }
+  }
+
+  Future<void> _pauseRide() async {
+    final draft = _draft;
+    if (draft == null) return;
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _clock?.cancel();
+    final updated = draft.pause(DateTime.now());
+    setState(() => _draft = updated);
+    await _store.saveActive(updated);
+  }
+
+  Future<void> _resumeRide() async {
+    final draft = _draft;
+    if (draft == null) return;
+    setState(() => _isPreparing = true);
+    try {
+      final updated = draft.resume(DateTime.now());
+      setState(() => _draft = updated);
+      await _store.saveActive(updated);
+      await _resumeLocationStream(addInitialPoint: true);
+      _startClock();
+    } on Object {
+      final paused = _draft?.pause(DateTime.now());
+      if (paused != null) {
+        setState(() => _draft = paused);
+        await _store.saveActive(paused);
+      }
+    } finally {
+      if (mounted) setState(() => _isPreparing = false);
+    }
+  }
+
+  Future<void> _finishRide() async {
+    final draft = _draft;
+    if (draft == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Finish this ride?'),
+        content: const Text(
+          'The completed route will be saved to your account.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep riding'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Finish ride'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isFinishing = true);
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _clock?.cancel();
+
+    var finalDraft = draft;
+    if (finalDraft.points.isEmpty && _currentPoint != null) {
+      finalDraft = finalDraft.addPoint(_currentPoint!);
+    }
+    final ride = finalDraft.finish(DateTime.now());
+    await _store.addCompleted(ride);
+    await _store.clearActive();
+    if (!mounted) return;
+    setState(() {
+      _draft = null;
+      _selectedRoute = null;
+      _plannedPoints = const [];
+      _isFinishing = false;
+    });
+
+    final synced = await _syncRide(ride);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(
+          Icons.emoji_events_rounded,
+          color: Theme.of(context).odoSuccess,
+        ),
+        title: const Text('Ride saved'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _SummaryValue(
+                  label: 'DISTANCE',
+                  value: formatDistance(ride.distanceMeters),
+                ),
+                _SummaryValue(
+                  label: 'TIME',
+                  value: formatDuration(ride.durationSeconds),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              synced
+                  ? 'This ride is synced with your Odo account.'
+                  : 'This ride is stored on your phone and will sync automatically.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _cancelRide() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard this ride?'),
+        content: const Text(
+          'The recorded route and ride statistics will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep ride'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: OdoColors.danger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _clock?.cancel();
+    await _store.clearActive();
+    if (mounted) setState(() => _draft = null);
+  }
+
+  Future<bool> _syncRide(CompletedRide ride) async {
+    try {
+      final serverId = await widget.authController.runAuthenticated(
+        (token) => _activitiesApi.create(token, ride),
+      );
+      final rides = await _store.loadCompleted();
+      final updated = rides
+          .map(
+            (candidate) => candidate.clientId == ride.clientId
+                ? candidate.synced(serverId)
+                : candidate,
+          )
+          .toList(growable: false);
+      await _store.saveCompleted(updated);
+      if (ride.plannedRouteId != null) {
+        unawaited(widget.onRefreshRoutes());
+      }
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _syncPending() async {
+    final rides = await _store.loadCompleted();
+    for (final ride in rides.where((candidate) => !candidate.isSynced)) {
+      if (!await _syncRide(ride)) break;
+    }
+  }
+
+  Future<void> _showRoutePicker() async {
+    if (widget.routesLoading) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.66,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(
+                  'Choose a saved route',
+                  style: Theme.of(sheetContext).textTheme.headlineSmall,
+                ),
+              ),
+              Expanded(
+                child: widget.routes.isEmpty
+                    ? _EmptyRoutePicker(
+                        error: widget.routesError,
+                        onRefresh: widget.onRefreshRoutes,
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        itemCount: widget.routes.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final route = widget.routes[index];
+                          return ListTile(
+                            shape: RoundedRectangleBorder(
+                              side: BorderSide(
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.route_rounded),
+                            ),
+                            title: Text(
+                              route.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}',
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _loadPlannedRoute(route);
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _loadPlannedRoute(SavedRoute route, {bool fit = true}) async {
+    setState(() => _isPreparing = true);
+    try {
+      final detail = await widget.authController.runAuthenticated(
+        (token) => widget.routingApi.getSaved(token, route.id),
+      );
+      final points = detail.encodedPolylines
+          .expand(decodePolyline6)
+          .map((point) => LatLng(point.latitude, point.longitude))
+          .toList(growable: false);
+      if (!mounted) return;
+      setState(() {
+        _selectedRoute = route;
+        _plannedPoints = points;
+      });
+      if (fit && _mapReady && points.isNotEmpty) {
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: const EdgeInsets.fromLTRB(36, 80, 36, 300),
+          ),
+        );
+      }
+    } on Object {
+      if (mounted) _showMessage('That planned route could not be loaded.');
+    } finally {
+      if (mounted) setState(() => _isPreparing = false);
+    }
+  }
+
+  void _startClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openLocationSettings() async {
+    switch (_locationSettingsTarget) {
+      case LocationSettingsTarget.app:
+        await _locationService.openSettings();
+        return;
+      case LocationSettingsTarget.services:
+        await _locationService.openLocationSettings();
+        return;
+      case null:
+        return;
+    }
+  }
+
+  String _newClientId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  LatLng _latLng(TrackedPoint point) => LatLng(point.latitude, point.longitude);
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    _clock?.cancel();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = _draft;
+    final recordedPoints =
+        draft?.points.map(_latLng).toList() ?? const <LatLng>[];
+    final current = _currentPoint;
+
+    return Stack(
+      children: [
+        if (_showGlanceNavigator && _plannedPoints.isNotEmpty)
+          GlanceNavigator(
+            route: _plannedPoints,
+            currentPoint: current,
+            recordedPoints: draft?.points ?? const [],
+            routeName:
+                draft?.plannedRouteName ??
+                _selectedRoute?.name ??
+                'Planned route',
+            mode: _glanceMode,
+            onModeChanged: (mode) => setState(() => _glanceMode = mode),
+          )
+        else
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: current == null
+                  ? _fallbackCenter
+                  : _latLng(current),
+              initialZoom: 13,
+              onMapReady: () {
+                _mapReady = true;
+                if (current != null) {
+                  _mapController.move(_latLng(current), 15.5);
+                }
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.odo.odo_mobile',
+              ),
+              if (_plannedPoints.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _plannedPoints,
+                      color: OdoColors.info.withValues(alpha: 0.85),
+                      strokeWidth: 6,
+                      borderColor: Colors.white.withValues(alpha: 0.8),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+              if (recordedPoints.length > 1)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: recordedPoints,
+                      color: OdoColors.forest,
+                      strokeWidth: 7,
+                      borderColor: OdoColors.lime,
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+              if (current != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _latLng(current),
+                      width: 42,
+                      height: 42,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: OdoColors.forest,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 8),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.navigation_rounded,
+                          size: 20,
+                          color: OdoColors.lime,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 8, bottom: 210),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xBFFFFFFF)),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      child: Text(
+                        '© OpenStreetMap contributors',
+                        style: TextStyle(fontSize: 9, color: Colors.black87),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        if (_plannedPoints.isNotEmpty)
+          Positioned(
+            top: 14,
+            left: 14,
+            child: _DisplayModeButton(
+              showGlanceNavigator: _showGlanceNavigator,
+              onPressed: () =>
+                  setState(() => _showGlanceNavigator = !_showGlanceNavigator),
+            ),
+          ),
+        if (!_showGlanceNavigator)
+          Positioned(
+            top: 14,
+            right: 14,
+            child: FloatingActionButton.small(
+              heroTag: 'recenter-map',
+              tooltip: 'Center on my location',
+              onPressed: () => _locateUser(moveMap: true),
+              child: const Icon(Icons.my_location_rounded),
+            ),
+          ),
+        if (_locationMessage != null)
+          Positioned(
+            top: _plannedPoints.isEmpty ? 14 : 64,
+            left: 14,
+            right: 72,
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 4,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.location_off_rounded,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(_locationMessage!)),
+                    if (_locationSettingsTarget != null)
+                      TextButton(
+                        onPressed: _openLocationSettings,
+                        child: const Text('Settings'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: _RidePanel(
+            draft: draft,
+            selectedRoute: _selectedRoute,
+            isBusy: _isPreparing || _isFinishing,
+            onStartFreeRide: () => _startRide(),
+            onChooseRoute: _showRoutePicker,
+            onStartPlannedRide: _selectedRoute == null
+                ? null
+                : () => _startRide(plannedRoute: _selectedRoute),
+            onClearPlannedRoute: () => setState(() {
+              _selectedRoute = null;
+              _plannedPoints = const [];
+              _showGlanceNavigator = false;
+            }),
+            onPause: _pauseRide,
+            onResume: _resumeRide,
+            onFinish: _finishRide,
+            onCancel: _cancelRide,
+          ),
+        ),
+        if (_isPreparing || _isFinishing)
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: Color(0x22000000),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DisplayModeButton extends StatelessWidget {
+  const _DisplayModeButton({
+    required this.showGlanceNavigator,
+    required this.onPressed,
+  });
+
+  final bool showGlanceNavigator;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: showGlanceNavigator
+          ? OdoColors.lime
+          : Theme.of(context).colorScheme.surface,
+      elevation: 5,
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                showGlanceNavigator
+                    ? Icons.map_outlined
+                    : Icons.explore_rounded,
+                size: 18,
+                color: showGlanceNavigator
+                    ? OdoColors.forestDeep
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                showGlanceNavigator ? 'Map view' : 'Glance view',
+                style: TextStyle(
+                  color: showGlanceNavigator
+                      ? OdoColors.forestDeep
+                      : Theme.of(context).colorScheme.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RidePanel extends StatelessWidget {
+  const _RidePanel({
+    required this.draft,
+    required this.selectedRoute,
+    required this.isBusy,
+    required this.onStartFreeRide,
+    required this.onChooseRoute,
+    required this.onStartPlannedRide,
+    required this.onClearPlannedRoute,
+    required this.onPause,
+    required this.onResume,
+    required this.onFinish,
+    required this.onCancel,
+  });
+
+  final RideDraft? draft;
+  final SavedRoute? selectedRoute;
+  final bool isBusy;
+  final VoidCallback onStartFreeRide;
+  final VoidCallback onChooseRoute;
+  final VoidCallback? onStartPlannedRide;
+  final VoidCallback onClearPlannedRoute;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onFinish;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = this.draft;
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 16,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: draft == null ? _idle(context) : _active(context, draft),
+        ),
+      ),
+    );
+  }
+
+  Widget _idle(BuildContext context) {
+    final selected = selectedRoute;
+    if (selected != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PLANNED RIDE',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    Text(
+                      selected.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '${formatDistance(selected.distanceMeters)} · ${formatDuration(selected.durationSeconds)}',
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Clear planned route',
+                onPressed: onClearPlannedRoute,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: isBusy ? null : onStartPlannedRide,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Start this route'),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Where are we riding?',
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 4),
+        const Text('Record a new ride or follow one of your saved routes.'),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: isBusy ? null : onStartFreeRide,
+                icon: const Icon(Icons.fiber_manual_record_rounded, size: 18),
+                label: const Text('Track ride'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                ),
+                onPressed: isBusy ? null : onChooseRoute,
+                icon: const Icon(Icons.route_rounded),
+                label: const Text('Planned route'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _active(BuildContext context, RideDraft draft) {
+    final paused = draft.status == RideStatus.paused;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: paused ? Colors.orange : Colors.red,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              paused ? 'RIDE PAUSED' : 'RECORDING RIDE',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.2,
+              ),
+            ),
+            if (draft.plannedRouteName != null) ...[
+              const Spacer(),
+              Flexible(
+                child: Text(
+                  draft.plannedRouteName!,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _SummaryValue(
+                label: 'TIME',
+                value: _formatClock(draft.elapsedSeconds(DateTime.now())),
+              ),
+            ),
+            Expanded(
+              child: _SummaryValue(
+                label: 'DISTANCE',
+                value: formatDistance(draft.distanceMeters),
+              ),
+            ),
+            Expanded(
+              child: _SummaryValue(
+                label: 'AVG SPEED',
+                value: _averageSpeed(draft),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 13),
+        Row(
+          children: [
+            IconButton.filledTonal(
+              tooltip: 'Discard ride',
+              onPressed: isBusy ? null : onCancel,
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                onPressed: isBusy ? null : (paused ? onResume : onPause),
+                icon: Icon(
+                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                ),
+                label: Text(paused ? 'Resume' : 'Pause'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                onPressed: isBusy ? null : onFinish,
+                icon: const Icon(Icons.stop_rounded),
+                label: const Text('Finish'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _formatClock(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return [
+      hours,
+      minutes,
+      remainingSeconds,
+    ].map((part) => part.toString().padLeft(2, '0')).join(':');
+  }
+
+  String _averageSpeed(RideDraft draft) {
+    final seconds = draft.elapsedSeconds(DateTime.now());
+    if (seconds == 0) return '0.0 km/h';
+    return '${(draft.distanceMeters / seconds * 3.6).toStringAsFixed(1)} km/h';
+  }
+}
+
+class _SummaryValue extends StatelessWidget {
+  const _SummaryValue({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).textTheme.bodyMedium?.color,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyRoutePicker extends StatelessWidget {
+  const _EmptyRoutePicker({required this.error, required this.onRefresh});
+
+  final String? error;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.route_outlined, size: 48),
+            const SizedBox(height: 12),
+            Text(
+              error == null
+                  ? 'No saved routes yet'
+                  : 'Routes could not be loaded',
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              error ?? 'Create and save a route in the Odo web planner first.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.tonal(
+              onPressed: () => onRefresh(),
+              child: const Text('Refresh'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

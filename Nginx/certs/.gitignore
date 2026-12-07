@@ -1,0 +1,6 @@
+# Private keys must remain local and must never be committed.
+*.key
+
+# Temporary files that may be produced when issuing replacement certificates.
+*.csr
+*.srl

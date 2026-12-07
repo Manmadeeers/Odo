@@ -14,64 +14,109 @@ abstract final class OdoColors {
   static const successBackground = Color(0xFFEDF8EF);
   static const info = Color(0xFF345B72);
   static const infoBackground = Color(0xFFEDF5F8);
+
+  static const darkPaper = Color(0xFF07130D);
+  static const darkSurface = Color(0xFF102219);
+  static const darkInk = Color(0xFFF0F6F1);
+  static const darkInkSoft = Color(0xFFA9B9AE);
+  static const darkLine = Color(0xFF2C4335);
+  static const darkSuccess = Color(0xFF83D7A0);
+  static const darkInfo = Color(0xFF8CC7E3);
 }
 
-ThemeData buildOdoTheme() {
+extension OdoThemeColors on ThemeData {
+  bool get isDark => brightness == Brightness.dark;
+  Color get odoSuccess => isDark ? OdoColors.darkSuccess : OdoColors.success;
+  Color get odoInfo => isDark ? OdoColors.darkInfo : OdoColors.info;
+  Color get odoSuccessContainer => isDark
+      ? OdoColors.darkSuccess.withValues(alpha: 0.14)
+      : OdoColors.successBackground;
+}
+
+ThemeData buildOdoLightTheme() => _buildOdoTheme(Brightness.light);
+
+ThemeData buildOdoDarkTheme() => _buildOdoTheme(Brightness.dark);
+
+ThemeData _buildOdoTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final ink = isDark ? OdoColors.darkInk : OdoColors.ink;
+  final inkSoft = isDark ? OdoColors.darkInkSoft : OdoColors.inkSoft;
+  final surface = isDark ? OdoColors.darkSurface : Colors.white;
+  final paper = isDark ? OdoColors.darkPaper : OdoColors.paper;
+  final line = isDark ? OdoColors.darkLine : OdoColors.line;
+  final primary = isDark ? OdoColors.lime : OdoColors.forest;
+  final onPrimary = isDark ? OdoColors.forestDeep : Colors.white;
   final scheme = ColorScheme.fromSeed(
+    brightness: brightness,
     seedColor: OdoColors.forest,
-    primary: OdoColors.forest,
-    onPrimary: Colors.white,
+    primary: primary,
+    onPrimary: onPrimary,
     secondary: OdoColors.lime,
     onSecondary: OdoColors.forestDeep,
-    surface: Colors.white,
-    error: OdoColors.danger,
+    surface: surface,
+    onSurface: ink,
+    error: isDark ? const Color(0xFFFFB4AB) : OdoColors.danger,
+    outline: line,
   );
   final border = OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: OdoColors.line),
+    borderSide: BorderSide(color: line),
   );
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     colorScheme: scheme,
-    scaffoldBackgroundColor: OdoColors.paper,
-    textTheme: const TextTheme(
+    scaffoldBackgroundColor: paper,
+    appBarTheme: AppBarTheme(
+      backgroundColor: surface,
+      surfaceTintColor: surface,
+      foregroundColor: ink,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: surface,
+      indicatorColor: isDark ? OdoColors.lime.withValues(alpha: 0.18) : null,
+    ),
+    dividerTheme: DividerThemeData(color: line),
+    cardColor: surface,
+    textTheme: TextTheme(
       displaySmall: TextStyle(
-        color: OdoColors.ink,
+        color: ink,
         fontSize: 38,
         height: 1.08,
         fontWeight: FontWeight.w800,
         letterSpacing: -1.5,
       ),
       headlineSmall: TextStyle(
-        color: OdoColors.ink,
+        color: ink,
         fontSize: 25,
         height: 1.15,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.6,
       ),
-      bodyLarge: TextStyle(color: OdoColors.inkSoft, height: 1.55),
-      bodyMedium: TextStyle(color: OdoColors.inkSoft, height: 1.5),
-      labelLarge: TextStyle(fontWeight: FontWeight.w800),
+      bodyLarge: TextStyle(color: inkSoft, height: 1.55),
+      bodyMedium: TextStyle(color: inkSoft, height: 1.5),
+      labelLarge: const TextStyle(fontWeight: FontWeight.w800),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: OdoColors.success, width: 1.5),
+        borderSide: BorderSide(
+          color: isDark ? OdoColors.lime : OdoColors.success,
+          width: 1.5,
+        ),
       ),
-      errorBorder: border.copyWith(
-        borderSide: const BorderSide(color: OdoColors.danger),
-      ),
+      errorBorder: border.copyWith(borderSide: BorderSide(color: scheme.error)),
       focusedErrorBorder: border.copyWith(
-        borderSide: const BorderSide(color: OdoColors.danger, width: 1.5),
+        borderSide: BorderSide(color: scheme.error, width: 1.5),
       ),
-      labelStyle: const TextStyle(color: OdoColors.inkSoft),
-      floatingLabelStyle: const TextStyle(
-        color: OdoColors.forest,
+      labelStyle: TextStyle(color: inkSoft),
+      floatingLabelStyle: TextStyle(
+        color: primary,
         fontWeight: FontWeight.w700,
       ),
     ),
@@ -87,7 +132,7 @@ ThemeData buildOdoTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: OdoColors.forest,
+        foregroundColor: primary,
         textStyle: const TextStyle(fontWeight: FontWeight.w800),
       ),
     ),

@@ -5,6 +5,11 @@ class RoutePoint {
   final double longitude;
 
   Map<String, double> toJson() => {'lat': latitude, 'lon': longitude};
+
+  factory RoutePoint.fromJson(Map<String, dynamic> json) => RoutePoint(
+    latitude: (json['lat'] as num).toDouble(),
+    longitude: (json['lon'] as num).toDouble(),
+  );
 }
 
 class RouteManeuver {
@@ -86,6 +91,8 @@ class RoutePreview {
   final List<RouteLeg> legs;
 }
 
+enum SavedRouteStatus { planned, completed }
+
 class SavedRoute {
   const SavedRoute({
     required this.id,
@@ -94,6 +101,8 @@ class SavedRoute {
     required this.durationSeconds,
     required this.waypointCount,
     required this.createdAt,
+    required this.status,
+    required this.completedAt,
     required this.isShared,
     required this.sharedAt,
   });
@@ -106,6 +115,12 @@ class SavedRoute {
       durationSeconds: json['durationSeconds'] as int,
       waypointCount: json['waypointCount'] as int,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      status: SavedRouteStatus.values.byName(
+        json['status'] as String? ?? SavedRouteStatus.planned.name,
+      ),
+      completedAt: json['completedAt'] == null
+          ? null
+          : DateTime.parse(json['completedAt'] as String),
       isShared: json['isShared'] as bool,
       sharedAt: json['sharedAt'] == null
           ? null
@@ -119,8 +134,25 @@ class SavedRoute {
   final int durationSeconds;
   final int waypointCount;
   final DateTime createdAt;
+  final SavedRouteStatus status;
+  final DateTime? completedAt;
   final bool isShared;
   final DateTime? sharedAt;
+}
+
+class SavedRouteDetail {
+  const SavedRouteDetail({required this.route, required this.encodedPolylines});
+
+  factory SavedRouteDetail.fromJson(Map<String, dynamic> json) {
+    return SavedRouteDetail(
+      route: SavedRoute.fromJson(json),
+      encodedPolylines: (json['encodedPolylines'] as List<dynamic>)
+          .cast<String>(),
+    );
+  }
+
+  final SavedRoute route;
+  final List<String> encodedPolylines;
 }
 
 class GpxRouteDownload {

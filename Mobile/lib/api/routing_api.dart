@@ -91,6 +91,23 @@ class RoutingApi {
     }
   }
 
+  Future<SavedRouteDetail> getSaved(String accessToken, String routeId) async {
+    final response = await _request(
+      'GET',
+      '/routes/saved/$routeId',
+      accessToken: accessToken,
+    );
+    final decoded = _decodeBody(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(0, 'The Odo server returned an invalid route.');
+    }
+    try {
+      return SavedRouteDetail.fromJson(decoded);
+    } on Object {
+      throw const ApiException(0, 'The Odo server returned an invalid route.');
+    }
+  }
+
   Future<void> deleteSaved(String accessToken, String routeId) async {
     await _request(
       'DELETE',

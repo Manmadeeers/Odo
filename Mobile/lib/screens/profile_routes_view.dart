@@ -105,15 +105,18 @@ class _SavedRouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: OdoColors.line),
+        color: theme.colorScheme.surface,
+        border: Border.all(color: theme.colorScheme.outline),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0A1B3423),
+            color: theme.isDark
+                ? Colors.black.withValues(alpha: 0.24)
+                : const Color(0x0A1B3423),
             blurRadius: 22,
             offset: Offset(0, 10),
           ),
@@ -129,12 +132,12 @@ class _SavedRouteCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: OdoColors.successBackground,
+                  color: theme.odoSuccessContainer,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.directions_bike_rounded,
-                  color: OdoColors.forest,
+                  color: theme.odoSuccess,
                 ),
               ),
               const SizedBox(width: 13),
@@ -148,8 +151,20 @@ class _SavedRouteCard extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text('Saved ${formatSavedDate(route.createdAt)}'),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _RouteStatusBadge(status: route.status),
+                        Text(
+                          route.completedAt == null
+                              ? 'Saved ${formatSavedDate(route.createdAt)}'
+                              : 'Completed ${formatSavedDate(route.completedAt!)}',
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -211,6 +226,36 @@ class _SavedRouteCard extends StatelessWidget {
   }
 }
 
+class _RouteStatusBadge extends StatelessWidget {
+  const _RouteStatusBadge({required this.status});
+
+  final SavedRouteStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = status == SavedRouteStatus.completed;
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: completed
+            ? theme.odoSuccessContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        completed ? 'COMPLETED' : 'PLANNED',
+        style: TextStyle(
+          color: completed ? theme.odoSuccess : theme.colorScheme.onSurface,
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.7,
+        ),
+      ),
+    );
+  }
+}
+
 class _RouteMetric extends StatelessWidget {
   const _RouteMetric({required this.label, required this.value});
 
@@ -219,14 +264,15 @@ class _RouteMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: OdoColors.inkSoft,
+            style: TextStyle(
+              color: theme.textTheme.bodyMedium?.color,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.7,
@@ -235,8 +281,8 @@ class _RouteMetric extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(
-              color: OdoColors.ink,
+            style: TextStyle(
+              color: theme.colorScheme.onSurface,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -268,7 +314,7 @@ class _RoutesState extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       children: [
         const SizedBox(height: 52),
-        Icon(icon, size: 58, color: OdoColors.success),
+        Icon(icon, size: 58, color: Theme.of(context).odoSuccess),
         const SizedBox(height: 18),
         Text(
           title,

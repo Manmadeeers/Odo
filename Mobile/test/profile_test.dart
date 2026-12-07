@@ -25,6 +25,8 @@ void main() {
       'durationSeconds': 2700,
       'waypointCount': 3,
       'createdAt': '2026-12-02T08:30:00.000Z',
+      'status': 'completed',
+      'completedAt': '2026-12-02T10:00:00.000Z',
       'isShared': true,
       'sharedAt': '2026-12-02T09:00:00.000Z',
     });
@@ -33,5 +35,7 @@ void main() {
     expect(route.distanceMeters, 12345);
     expect(route.isShared, isTrue);
     expect(route.sharedAt, DateTime.utc(2026, 12, 2, 9));
+    expect(route.status, SavedRouteStatus.completed);
+    expect(route.completedAt, DateTime.utc(2026, 12, 2, 10));
   });
 }

@@ -34,6 +34,7 @@ import type {
   RouteAlternative,
   RoutePreview,
   SavedRouteSummary,
+  SavedRouteDetail,
   SocialRouteSummary,
 } from './routing.types.js';
 
@@ -48,6 +49,15 @@ export class RoutingController {
     @CurrentUser() user: AuthenticatedRequestUser,
   ): Promise<SavedRouteSummary[]> {
     return this.routingService.listSavedRoutes(user.id);
+  }
+
+  @Get('saved/:id')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  getSavedRoute(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('id', new ParseUUIDPipe()) routeId: string,
+  ): Promise<SavedRouteDetail> {
+    return this.routingService.getSavedRoute(user.id, routeId);
   }
 
   @Post('saved')

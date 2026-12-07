@@ -45,8 +45,14 @@ export interface SavedRouteSummary {
   durationSeconds: number;
   waypointCount: number;
   createdAt: Date;
+  status: 'planned' | 'completed';
+  completedAt: Date | null;
   isShared: boolean;
   sharedAt: Date | null;
+}
+
+export interface SavedRouteDetail extends SavedRouteSummary {
+  encodedPolylines: string[];
 }
 
 export interface SocialRouteSummary {

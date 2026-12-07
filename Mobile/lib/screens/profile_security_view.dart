@@ -77,10 +77,10 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
       children: [
-        const Text(
+        Text(
           'ACCOUNT SETTINGS',
           style: TextStyle(
-            color: OdoColors.success,
+            color: Theme.of(context).odoSuccess,
             fontSize: 11,
             fontWeight: FontWeight.w900,
             letterSpacing: 1.4,
@@ -94,12 +94,14 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: OdoColors.line),
+            color: Theme.of(context).colorScheme.surface,
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(18),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x0A1B3423),
+                color: Theme.of(context).isDark
+                    ? Colors.black.withValues(alpha: 0.24)
+                    : const Color(0x0A1B3423),
                 blurRadius: 22,
                 offset: Offset(0, 10),
               ),
@@ -110,15 +112,15 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Row(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      backgroundColor: OdoColors.successBackground,
-                      foregroundColor: OdoColors.forest,
-                      child: Icon(Icons.lock_outline_rounded),
+                      backgroundColor: Theme.of(context).odoSuccessContainer,
+                      foregroundColor: Theme.of(context).odoSuccess,
+                      child: const Icon(Icons.lock_outline_rounded),
                     ),
-                    SizedBox(width: 13),
+                    const SizedBox(width: 13),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,13 +128,13 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
                           Text(
                             'Password',
                             style: TextStyle(
-                              color: OdoColors.ink,
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 19,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                          SizedBox(height: 3),
-                          Text(
+                          const SizedBox(height: 3),
+                          const Text(
                             'Updating it signs out your other Odo sessions.',
                           ),
                         ],
