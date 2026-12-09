@@ -76,3 +76,12 @@ Mobile/ios/.symlinks/
 **/.nyc_output/
 **/test-results/
 **/playwright-report/
+
+# The root build context is used only by the Web/Nginx image.
+Api/
+Mobile/
+deploy/
+.github/
+Nginx/certs/
+compose*.yaml
+README.md
