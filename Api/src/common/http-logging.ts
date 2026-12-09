@@ -15,7 +15,7 @@ interface HttpLogEntry {
 const logger = new Logger('HTTP');
 
 export function createHttpLoggingAdapter(): FastifyAdapter {
-  const adapter = new FastifyAdapter();
+  const adapter = new FastifyAdapter({ trustProxy: true });
   registerHttpLogging(adapter.getInstance());
   return adapter;
 }

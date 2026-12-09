@@ -15,7 +15,9 @@ RUN npm run build
 
 FROM nginx:stable-alpine AS runtime
 
-COPY Nginx/default.conf /etc/nginx/conf.d/default.conf
+RUN rm /etc/nginx/conf.d/default.conf
+
+COPY Nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=web-build /app/dist /usr/share/nginx/html
 
 EXPOSE 80 443
