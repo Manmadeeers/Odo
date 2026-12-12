@@ -379,6 +379,13 @@ class _RideHomeViewState extends State<RideHomeView> {
 
   Future<void> _showRoutePicker() async {
     if (widget.routesLoading) return;
+    setState(() => _isPreparing = true);
+    try {
+      await widget.onRefreshRoutes();
+    } finally {
+      if (mounted) setState(() => _isPreparing = false);
+    }
+    if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
