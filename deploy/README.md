@@ -114,8 +114,9 @@ database, Valhalla, or API services.
 ## GitHub Actions deployment
 
 `release.yml` builds immutable API and web images when a pull request is merged
-into `main`. Deployment remains disabled until the repository variable
-`VPS_DEPLOY_ENABLED` is set to `true`.
+into `main`. Commits that only change files under `Mobile/` skip this release,
+because the mobile application is not part of the VPS stack. Deployment remains
+disabled until the repository variable `VPS_DEPLOY_ENABLED` is set to `true`.
 
 Configure these repository secrets before enabling it:
 
