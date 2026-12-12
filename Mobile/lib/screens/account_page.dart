@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,8 +27,12 @@ class AccountPage extends StatefulWidget {
   State<AccountPage> createState() => _AccountPageState();
 }
 
-class _AccountPageState extends State<AccountPage> {
+class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
+  static const _routeRefreshInterval = Duration(seconds: 15);
+
   late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
+  Timer? _routeRefreshTimer;
+  Future<void>? _routeLoadOperation;
   List<SavedRoute> _routes = const [];
   bool _isLoading = true;
   bool _isLoggingOut = false;
@@ -38,23 +43,76 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadRoutes();
+    _startRouteRefreshTimer();
   }
 
-  Future<void> _loadRoutes() async {
-    setState(() {
-      _isLoading = true;
-      _loadError = null;
+  void _startRouteRefreshTimer() {
+    _routeRefreshTimer?.cancel();
+    _routeRefreshTimer = Timer.periodic(
+      _routeRefreshInterval,
+      (_) => unawaited(_refreshRoutes()),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshRoutes());
+      _startRouteRefreshTimer();
+    } else {
+      _routeRefreshTimer?.cancel();
+      _routeRefreshTimer = null;
+    }
+  }
+
+  Future<void> _loadRoutes({bool showLoading = true}) {
+    final pending = _routeLoadOperation;
+    if (pending != null) return pending;
+
+    late final Future<void> operation;
+    operation = _performRouteLoad(showLoading: showLoading).whenComplete(() {
+      if (identical(_routeLoadOperation, operation)) {
+        _routeLoadOperation = null;
+      }
     });
+    _routeLoadOperation = operation;
+    return operation;
+  }
+
+  Future<void> _performRouteLoad({required bool showLoading}) async {
+    if (showLoading) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
     try {
       final routes = await widget.authController.runAuthenticated(
         _routingApi.listSaved,
       );
-      if (mounted) setState(() => _routes = routes);
+      if (mounted) {
+        setState(() {
+          _routes = routes;
+          _loadError = null;
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() => _loadError = errorMessage(error));
+      if (mounted && (showLoading || _routes.isEmpty)) {
+        setState(() => _loadError = errorMessage(error));
+      }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && showLoading) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _refreshRoutes() => _loadRoutes(showLoading: false);
+
+  void _selectSection(int index) {
+    setState(() => _sectionIndex = index);
+    if (index == 0 || index == 1 || index == 2) {
+      unawaited(_refreshRoutes());
     }
   }
 
@@ -207,6 +265,13 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _routeRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final email = widget.authController.user?.email ?? '';
     final initial = email.isEmpty ? 'O' : email.substring(0, 1).toUpperCase();
@@ -293,14 +358,14 @@ class _AccountPageState extends State<AccountPage> {
                     routes: _routes,
                     routesLoading: _isLoading,
                     routesError: _loadError,
-                    onRefreshRoutes: _loadRoutes,
+                    onRefreshRoutes: _refreshRoutes,
                   ),
                   ProfileRoutesView(
                     routes: _routes,
                     isLoading: _isLoading,
                     error: _loadError,
                     activeRouteId: _activeRouteId,
-                    onRefresh: _loadRoutes,
+                    onRefresh: _refreshRoutes,
                     onRetry: _loadRoutes,
                     onDelete: _deleteRoute,
                     onToggleSharing: _toggleSharing,
@@ -310,7 +375,7 @@ class _AccountPageState extends State<AccountPage> {
                     routes: _routes,
                     isLoading: _isLoading,
                     error: _loadError,
-                    onRefresh: _loadRoutes,
+                    onRefresh: _refreshRoutes,
                     onRetry: _loadRoutes,
                   ),
                   ProfileSecurityView(authController: widget.authController),
@@ -322,7 +387,7 @@ class _AccountPageState extends State<AccountPage> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _sectionIndex,
-        onDestinationSelected: (index) => setState(() => _sectionIndex = index),
+        onDestinationSelected: _selectSection,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
