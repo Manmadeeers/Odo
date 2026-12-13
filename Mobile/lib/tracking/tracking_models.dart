@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../routing/routing_models.dart';
+
 class TrackedPoint {
   const TrackedPoint({
     required this.latitude,
@@ -51,6 +53,7 @@ class RideDraft {
     required this.lastResumedAt,
     required this.distanceMeters,
     required this.points,
+    this.approachPoints = const [],
     this.plannedRouteId,
     this.plannedRouteName,
   });
@@ -60,6 +63,7 @@ class RideDraft {
     required DateTime now,
     String? plannedRouteId,
     String? plannedRouteName,
+    List<RoutePoint> approachPoints = const [],
   }) => RideDraft(
     clientId: clientId,
     startedAt: now,
@@ -68,6 +72,7 @@ class RideDraft {
     lastResumedAt: now,
     distanceMeters: 0,
     points: const [],
+    approachPoints: approachPoints,
     plannedRouteId: plannedRouteId,
     plannedRouteName: plannedRouteName,
   );
@@ -84,6 +89,9 @@ class RideDraft {
     points: (json['points'] as List<dynamic>)
         .map((item) => TrackedPoint.fromJson(item as Map<String, dynamic>))
         .toList(growable: false),
+    approachPoints: (json['approachPoints'] as List<dynamic>? ?? const [])
+        .map((item) => RoutePoint.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false),
     plannedRouteId: json['plannedRouteId'] as String?,
     plannedRouteName: json['plannedRouteName'] as String?,
   );
@@ -95,6 +103,7 @@ class RideDraft {
   final DateTime? lastResumedAt;
   final double distanceMeters;
   final List<TrackedPoint> points;
+  final List<RoutePoint> approachPoints;
   final String? plannedRouteId;
   final String? plannedRouteName;
 
@@ -154,6 +163,7 @@ class RideDraft {
         : (lastResumedAt ?? this.lastResumedAt),
     distanceMeters: distanceMeters ?? this.distanceMeters,
     points: points ?? this.points,
+    approachPoints: approachPoints,
     plannedRouteId: plannedRouteId,
     plannedRouteName: plannedRouteName,
   );
@@ -166,6 +176,7 @@ class RideDraft {
     'lastResumedAt': lastResumedAt?.toUtc().toIso8601String(),
     'distanceMeters': distanceMeters,
     'points': points.map((point) => point.toJson()).toList(),
+    'approachPoints': approachPoints.map((point) => point.toJson()).toList(),
     'plannedRouteId': plannedRouteId,
     'plannedRouteName': plannedRouteName,
   };
