@@ -124,17 +124,18 @@ class RideDraft {
     );
   }
 
-  CompletedRide finish(DateTime now) => CompletedRide(
-    clientId: clientId,
-    plannedRouteId: plannedRouteId,
-    plannedRouteName: plannedRouteName,
-    startedAt: startedAt,
-    finishedAt: now,
-    durationSeconds: elapsedSeconds(now),
-    distanceMeters: distanceMeters.round(),
-    points: points,
-    isSynced: false,
-  );
+  CompletedRide finish(DateTime now, {TrackedPoint? finalPoint}) =>
+      CompletedRide(
+        clientId: clientId,
+        plannedRouteId: plannedRouteId,
+        plannedRouteName: plannedRouteName,
+        startedAt: startedAt,
+        finishedAt: now,
+        durationSeconds: elapsedSeconds(now),
+        distanceMeters: distanceMeters.round(),
+        points: finalPoint == null ? points : [...points, finalPoint],
+        isSynced: false,
+      );
 
   RideDraft copyWith({
     RideStatus? status,
