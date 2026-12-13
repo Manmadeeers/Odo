@@ -83,7 +83,7 @@ class _RideHomeViewState extends State<RideHomeView>
   String? _locationMessage;
   LocationSettingsTarget? _locationSettingsTarget;
   bool _showGlanceNavigator = false;
-  GlanceNavigationMode _glanceMode = GlanceNavigationMode.route;
+  bool _ridePanelExpanded = true;
 
   @override
   void initState() {
@@ -305,7 +305,10 @@ class _RideHomeViewState extends State<RideHomeView>
             )
             .toList(growable: false),
       );
-      setState(() => _draft = draft);
+      setState(() {
+        _draft = draft;
+        _ridePanelExpanded = !_showGlanceNavigator;
+      });
       await _store.saveActive(draft);
       await _resumeLocationStream(addInitialPoint: true);
       _startClock();
@@ -597,15 +600,31 @@ class _RideHomeViewState extends State<RideHomeView>
         content: Text(
           context.tr('The recorded route and ride statistics will be lost.'),
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('Keep ride')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: OdoColors.danger),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('Discard')),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(context.tr('Keep ride')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    backgroundColor: OdoColors.danger,
+                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(context.tr('Discard')),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -787,6 +806,15 @@ class _RideHomeViewState extends State<RideHomeView>
 
   LatLng _latLng(TrackedPoint point) => LatLng(point.latitude, point.longitude);
 
+  void _toggleGlanceNavigator() {
+    setState(() {
+      _showGlanceNavigator = !_showGlanceNavigator;
+      if (_draft != null) {
+        _ridePanelExpanded = !_showGlanceNavigator;
+      }
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -811,16 +839,19 @@ class _RideHomeViewState extends State<RideHomeView>
     return Stack(
       children: [
         if (_showGlanceNavigator && navigationPoints.isNotEmpty)
-          GlanceNavigator(
-            route: navigationPoints,
-            currentPoint: current,
-            recordedPoints: draft?.points ?? const [],
-            routeName:
-                draft?.plannedRouteName ??
-                _selectedRoute?.name ??
-                context.tr('Planned route'),
-            mode: _glanceMode,
-            onModeChanged: (mode) => setState(() => _glanceMode = mode),
+          ValueListenableBuilder<double?>(
+            valueListenable: _displayHeading,
+            builder: (context, heading, _) => GlanceNavigator(
+              route: navigationPoints,
+              currentPoint: current,
+              recordedPoints: draft?.points ?? const [],
+              routeName:
+                  draft?.plannedRouteName ??
+                  _selectedRoute?.name ??
+                  context.tr('Planned route'),
+              headingDegrees: heading,
+              bottomInset: _ridePanelExpanded ? 205 : 88,
+            ),
           )
         else
           FlutterMap(
@@ -935,8 +966,7 @@ class _RideHomeViewState extends State<RideHomeView>
             left: 14,
             child: _DisplayModeButton(
               showGlanceNavigator: _showGlanceNavigator,
-              onPressed: () =>
-                  setState(() => _showGlanceNavigator = !_showGlanceNavigator),
+              onPressed: _toggleGlanceNavigator,
             ),
           ),
         if (!_showGlanceNavigator)
@@ -985,6 +1015,9 @@ class _RideHomeViewState extends State<RideHomeView>
             draft: draft,
             selectedRoute: _selectedRoute,
             isBusy: _isPreparing || _isFinishing,
+            expanded: _ridePanelExpanded,
+            onExpandedChanged: (expanded) =>
+                setState(() => _ridePanelExpanded = expanded),
             onStartFreeRide: () => _startRide(),
             onChooseRoute: _showRoutePicker,
             onStartPlannedRide: _selectedRoute == null
@@ -1076,6 +1109,8 @@ class _RidePanel extends StatelessWidget {
     required this.draft,
     required this.selectedRoute,
     required this.isBusy,
+    required this.expanded,
+    required this.onExpandedChanged,
     required this.onStartFreeRide,
     required this.onChooseRoute,
     required this.onStartPlannedRide,
@@ -1089,6 +1124,8 @@ class _RidePanel extends StatelessWidget {
   final RideDraft? draft;
   final SavedRoute? selectedRoute;
   final bool isBusy;
+  final bool expanded;
+  final ValueChanged<bool> onExpandedChanged;
   final VoidCallback onStartFreeRide;
   final VoidCallback onChooseRoute;
   final VoidCallback? onStartPlannedRide;
@@ -1107,9 +1144,14 @@ class _RidePanel extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-          child: draft == null ? _idle(context) : _active(context, draft),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            child: draft == null ? _idle(context) : _active(context, draft),
+          ),
         ),
       ),
     );
@@ -1242,74 +1284,88 @@ class _RidePanel extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
+            ] else
+              const Spacer(),
+            IconButton(
+              tooltip: context.tr(
+                expanded ? 'Collapse ride controls' : 'Expand ride controls',
+              ),
+              onPressed: () => onExpandedChanged(!expanded),
+              icon: Icon(
+                expanded
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_up_rounded,
+              ),
+            ),
+          ],
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryValue(
+                  label: context.tr('TIME'),
+                  value: _formatClock(draft.elapsedSeconds(DateTime.now())),
+                ),
+              ),
+              Expanded(
+                child: _SummaryValue(
+                  label: context.tr('DISTANCE'),
+                  value: formatDistance(
+                    draft.distanceMeters,
+                    russian: context.appLocale == AppLocale.ru,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _SummaryValue(
+                  label: context.tr('AVG SPEED'),
+                  value: _averageSpeed(
+                    draft,
+                    russian: context.appLocale == AppLocale.ru,
+                  ),
+                ),
+              ),
             ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _SummaryValue(
-                label: context.tr('TIME'),
-                value: _formatClock(draft.elapsedSeconds(DateTime.now())),
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              IconButton.filledTonal(
+                tooltip: context.tr('Discard ride'),
+                onPressed: isBusy ? null : onCancel,
+                icon: const Icon(Icons.delete_outline_rounded),
               ),
-            ),
-            Expanded(
-              child: _SummaryValue(
-                label: context.tr('DISTANCE'),
-                value: formatDistance(
-                  draft.distanceMeters,
-                  russian: context.appLocale == AppLocale.ru,
-                ),
-              ),
-            ),
-            Expanded(
-              child: _SummaryValue(
-                label: context.tr('AVG SPEED'),
-                value: _averageSpeed(
-                  draft,
-                  russian: context.appLocale == AppLocale.ru,
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: isBusy ? null : (paused ? onResume : onPause),
+                  icon: Icon(
+                    paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  ),
+                  label: Text(
+                    paused ? context.tr('Resume') : context.tr('Pause'),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 13),
-        Row(
-          children: [
-            IconButton.filledTonal(
-              tooltip: context.tr('Discard ride'),
-              onPressed: isBusy ? null : onCancel,
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                onPressed: isBusy ? null : (paused ? onResume : onPause),
-                icon: Icon(
-                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                ),
-                label: Text(
-                  paused ? context.tr('Resume') : context.tr('Pause'),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: isBusy ? null : onFinish,
+                  icon: const Icon(Icons.stop_rounded),
+                  label: Text(context.tr('Finish')),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                onPressed: isBusy ? null : onFinish,
-                icon: const Icon(Icons.stop_rounded),
-                label: Text(context.tr('Finish')),
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

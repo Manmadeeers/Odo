@@ -28,22 +28,19 @@ void main() {
     expect(snapshot.progress, 0);
   });
 
-  test('compass angle is relative to the rider heading', () {
-    const route = [LatLng(0, 0), LatLng(0, 0.01)];
+  test('route heading angle follows the phone heading on a north-up map', () {
+    const route = [LatLng(0, 0), LatLng(0.01, 0)];
 
     final snapshot = GlanceNavigationSnapshot.calculate(
       route: route,
       current: route.first,
-      headingDegrees: 0,
+      headingDegrees: 90,
     );
 
-    expect(snapshot.destinationBearingDegrees, closeTo(90, 0.1));
-    expect(snapshot.compassAngleRadians, closeTo(math.pi / 2, 0.01));
+    expect(snapshot.headingAngleRadians, closeTo(math.pi / 2, 0.01));
   });
 
-  testWidgets('route and compass displays fit a phone-sized viewport', (
-    tester,
-  ) async {
+  testWidgets('route display fits a phone-sized viewport', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -62,7 +59,7 @@ void main() {
       headingDegrees: 0,
     );
 
-    Future<void> pumpMode(GlanceNavigationMode mode) {
+    Future<void> pumpNavigator() {
       return tester.pumpWidget(
         LocaleControllerScope(
           controller: LocaleController(),
@@ -73,8 +70,6 @@ void main() {
                 currentPoint: current,
                 recordedPoints: const [],
                 routeName: 'River loop',
-                mode: mode,
-                onModeChanged: (_) {},
               ),
             ),
           ),
@@ -82,12 +77,14 @@ void main() {
       );
     }
 
-    await pumpMode(GlanceNavigationMode.route);
+    await pumpNavigator();
     expect(find.text('River loop'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    await pumpMode(GlanceNavigationMode.compass);
-    expect(find.text('DIRECT TO DESTINATION'), findsOneWidget);
+    expect(find.text('Compass'), findsNothing);
+    expect(find.byKey(const Key('route-heading-arrow')), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('glance-navigation-dial'))).width,
+      greaterThanOrEqualTo(375),
+    );
     expect(tester.takeException(), isNull);
   });
 }
