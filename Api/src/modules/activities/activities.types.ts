@@ -19,4 +19,6 @@ export interface ActivitySummary {
   pointCount: number;
   createdAt: Date;
   status: 'completed';
+  mode: 'ride' | 'territory';
+  territoryCaptured: boolean;
 }

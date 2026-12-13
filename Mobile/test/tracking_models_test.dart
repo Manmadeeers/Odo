@@ -53,6 +53,24 @@ void main() {
     expect(restored.points.single.headingDegrees, 87);
     expect(restored.approachPoints, hasLength(2));
     expect(restored.approachPoints.first.latitude, 53.89);
+    expect(restored.mode, RideMode.ride);
+  });
+
+  test('preserves territory mode in active and completed rides', () {
+    final draft = RideDraft.start(
+      clientId: 'fda9c762-4b1f-48bb-9134-132f807993bf',
+      now: startedAt,
+      mode: RideMode.territory,
+    ).addPoint(point(53.9, 27.56, 0));
+
+    final restored = RideDraft.fromJson(draft.toJson());
+    final completed = restored.finish(
+      startedAt.add(const Duration(minutes: 5)),
+    );
+    final completedRestored = CompletedRide.fromJson(completed.toJson());
+
+    expect(restored.mode, RideMode.territory);
+    expect(completedRestored.mode, RideMode.territory);
   });
 
   test('records a fresh finish point without adding artificial distance', () {

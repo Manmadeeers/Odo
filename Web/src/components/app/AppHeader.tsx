@@ -46,6 +46,14 @@ export function AppHeader() {
         >
           {t('nav.social')}
         </NavLink>
+        <NavLink
+          className={({ isActive }) =>
+            `app-navigation-link${isActive ? ' active' : ''}`
+          }
+          to="/territory"
+        >
+          {t('nav.territory')}
+        </NavLink>
         {user?.role === 'admin' && (
           <NavLink
             className={({ isActive }) =>

@@ -32,6 +32,7 @@ class ActivitiesApi {
               'finishedAt': ride.finishedAt.toUtc().toIso8601String(),
               'durationSeconds': ride.durationSeconds,
               'distanceMeters': ride.distanceMeters,
+              'mode': ride.mode.name,
               'points': ride.points.map((point) => point.toJson()).toList(),
             }),
           )

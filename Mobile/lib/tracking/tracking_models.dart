@@ -44,6 +44,8 @@ class TrackedPoint {
 
 enum RideStatus { recording, paused }
 
+enum RideMode { ride, territory }
+
 class RideDraft {
   const RideDraft({
     required this.clientId,
@@ -53,6 +55,7 @@ class RideDraft {
     required this.lastResumedAt,
     required this.distanceMeters,
     required this.points,
+    this.mode = RideMode.ride,
     this.approachPoints = const [],
     this.plannedRouteId,
     this.plannedRouteName,
@@ -64,6 +67,7 @@ class RideDraft {
     String? plannedRouteId,
     String? plannedRouteName,
     List<RoutePoint> approachPoints = const [],
+    RideMode mode = RideMode.ride,
   }) => RideDraft(
     clientId: clientId,
     startedAt: now,
@@ -72,6 +76,7 @@ class RideDraft {
     lastResumedAt: now,
     distanceMeters: 0,
     points: const [],
+    mode: mode,
     approachPoints: approachPoints,
     plannedRouteId: plannedRouteId,
     plannedRouteName: plannedRouteName,
@@ -89,6 +94,7 @@ class RideDraft {
     points: (json['points'] as List<dynamic>)
         .map((item) => TrackedPoint.fromJson(item as Map<String, dynamic>))
         .toList(growable: false),
+    mode: RideMode.values.byName(json['mode'] as String? ?? 'ride'),
     approachPoints: (json['approachPoints'] as List<dynamic>? ?? const [])
         .map((item) => RoutePoint.fromJson(item as Map<String, dynamic>))
         .toList(growable: false),
@@ -103,6 +109,7 @@ class RideDraft {
   final DateTime? lastResumedAt;
   final double distanceMeters;
   final List<TrackedPoint> points;
+  final RideMode mode;
   final List<RoutePoint> approachPoints;
   final String? plannedRouteId;
   final String? plannedRouteName;
@@ -143,6 +150,7 @@ class RideDraft {
         durationSeconds: elapsedSeconds(now),
         distanceMeters: distanceMeters.round(),
         points: finalPoint == null ? points : [...points, finalPoint],
+        mode: mode,
         isSynced: false,
       );
 
@@ -163,6 +171,7 @@ class RideDraft {
         : (lastResumedAt ?? this.lastResumedAt),
     distanceMeters: distanceMeters ?? this.distanceMeters,
     points: points ?? this.points,
+    mode: mode,
     approachPoints: approachPoints,
     plannedRouteId: plannedRouteId,
     plannedRouteName: plannedRouteName,
@@ -176,6 +185,7 @@ class RideDraft {
     'lastResumedAt': lastResumedAt?.toUtc().toIso8601String(),
     'distanceMeters': distanceMeters,
     'points': points.map((point) => point.toJson()).toList(),
+    'mode': mode.name,
     'approachPoints': approachPoints.map((point) => point.toJson()).toList(),
     'plannedRouteId': plannedRouteId,
     'plannedRouteName': plannedRouteName,
@@ -191,6 +201,7 @@ class CompletedRide {
     required this.distanceMeters,
     required this.points,
     required this.isSynced,
+    this.mode = RideMode.ride,
     this.plannedRouteId,
     this.plannedRouteName,
     this.serverId,
@@ -208,6 +219,7 @@ class CompletedRide {
         .map((item) => TrackedPoint.fromJson(item as Map<String, dynamic>))
         .toList(growable: false),
     isSynced: json['isSynced'] as bool? ?? false,
+    mode: RideMode.values.byName(json['mode'] as String? ?? 'ride'),
     serverId: json['serverId'] as String?,
   );
 
@@ -220,6 +232,7 @@ class CompletedRide {
   final int distanceMeters;
   final List<TrackedPoint> points;
   final bool isSynced;
+  final RideMode mode;
   final String? serverId;
 
   CompletedRide synced(String id) => CompletedRide(
@@ -232,6 +245,7 @@ class CompletedRide {
     distanceMeters: distanceMeters,
     points: points,
     isSynced: true,
+    mode: mode,
     serverId: id,
   );
 
@@ -245,6 +259,7 @@ class CompletedRide {
     'distanceMeters': distanceMeters,
     'points': points.map((point) => point.toJson()).toList(),
     'isSynced': isSynced,
+    'mode': mode.name,
     'serverId': serverId,
   };
 }

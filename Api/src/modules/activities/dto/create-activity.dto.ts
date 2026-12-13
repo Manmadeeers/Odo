@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ActivityMode } from '../entities/tracked-activity.entity.js';
 
 const trackedPointSchema = z.object({
   lat: z.number().finite().min(-90).max(90),
@@ -18,6 +19,7 @@ export const createActivitySchema = z
     finishedAt: z.iso.datetime({ offset: true }),
     durationSeconds: z.number().int().nonnegative().max(604_800),
     distanceMeters: z.number().int().nonnegative().max(10_000_000),
+    mode: z.enum(ActivityMode).optional().default(ActivityMode.RIDE),
     points: z.array(trackedPointSchema).min(1).max(100_000),
   })
   .refine(

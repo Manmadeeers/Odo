@@ -99,6 +99,8 @@ describe('ActivitiesService', () => {
       pointCount: 2,
       createdAt,
       status: 'completed',
+      mode: 'ride',
+      territoryCaptured: false,
     });
     expect(route.status).toBe(SavedRouteStatus.COMPLETED);
     expect(route.completedAt).toEqual(new Date(input.finishedAt));

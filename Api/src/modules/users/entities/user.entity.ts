@@ -11,6 +11,7 @@ import {
 import { AuthSession } from '../../auth/entities/auth-session.entity.js';
 import { SavedRoute } from '../../routing/entities/saved-route.entity.js';
 import { TrackedActivity } from '../../activities/entities/tracked-activity.entity.js';
+import { Territory } from '../../territories/entities/territory.entity.js';
 
 export enum UserRole {
   ADMIN = 'admin',
@@ -45,6 +46,15 @@ export class User {
   })
   role!: UserRole;
 
+  @Column({
+    name: 'territory_color',
+    type: 'varchar',
+    length: 7,
+    nullable: true,
+    unique: true,
+  })
+  territoryColor!: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
@@ -59,4 +69,7 @@ export class User {
 
   @OneToMany(() => TrackedActivity, (activity) => activity.user)
   trackedActivities!: Relation<TrackedActivity[]>;
+
+  @OneToMany(() => Territory, (territory) => territory.user)
+  territories!: Relation<Territory[]>;
 }
