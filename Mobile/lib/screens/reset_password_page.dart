@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -72,14 +73,21 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final hasToken = widget.token != null && widget.token!.isNotEmpty;
+    String? validator(String? value) {
+      final message = validateNewPassword(value);
+      return message == null ? null : context.tr(message);
+    }
+
     return AuthScaffold(
-      eyebrow: 'Choose a new password',
-      title: 'Secure your account',
-      description: 'Your new password will sign out any other active sessions.',
+      eyebrow: context.tr('Choose a new password'),
+      title: context.tr('Secure your account'),
+      description: context.tr(
+        'Your new password will sign out any other active sessions.',
+      ),
       footer: TextButton(
         onPressed: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
-        child: const Text('Back to sign in'),
+        child: Text(context.tr('Back to sign in')),
       ),
       child: Form(
         key: _formKey,
@@ -87,15 +95,16 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_status != null)
-              StatusBanner(_status!, tone: StatusTone.success),
-            if (_error != null) StatusBanner(_error!, tone: StatusTone.error),
+              StatusBanner(context.tr(_status!), tone: StatusTone.success),
+            if (_error != null)
+              StatusBanner(context.tr(_error!), tone: StatusTone.error),
             if (_status == null) ...[
               PasswordField(
                 controller: _passwordController,
                 enabled: hasToken,
-                label: 'New password',
-                hint: 'Use at least 12 characters.',
-                validator: validateNewPassword,
+                label: context.tr('New password'),
+                hint: context.tr('Use at least 12 characters.'),
+                validator: validator,
                 autofillHints: const [AutofillHints.newPassword],
                 textInputAction: TextInputAction.next,
               ),
@@ -103,16 +112,16 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               PasswordField(
                 controller: _confirmationController,
                 enabled: hasToken,
-                label: 'Confirm new password',
-                validator: validateNewPassword,
+                label: context.tr('Confirm new password'),
+                validator: validator,
                 autofillHints: const [AutofillHints.newPassword],
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 22),
               SubmitButton(
-                label: 'Update password',
-                busyLabel: 'Updating password…',
+                label: context.tr('Update password'),
+                busyLabel: context.tr('Updating password…'),
                 isBusy: _isSubmitting,
                 onPressed: hasToken ? _submit : null,
               ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/locale_controller.dart';
 import '../theme/odo_theme.dart';
+import 'language_toggle_button.dart';
 import 'theme_toggle_button.dart';
 
 class AuthScaffold extends StatelessWidget {
@@ -94,23 +96,24 @@ class _StoryHeader extends StatelessWidget {
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   color: Colors.white,
-                  tooltip: 'Back',
+                  tooltip: context.tr('Back'),
                   icon: const Icon(Icons.arrow_back_rounded),
                 )
               else
                 const SizedBox(width: 48),
               const Spacer(),
+              const LanguageToggleButton(foregroundColor: Colors.white),
               const ThemeToggleButton(foregroundColor: Colors.white),
               const SizedBox(width: 4),
               const OdoBrand(light: true),
             ],
           ),
           const SizedBox(height: 28),
-          const Padding(
-            padding: EdgeInsets.only(left: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
             child: Text(
-              'RIDE. REMEMBER. REPEAT.',
-              style: TextStyle(
+              context.tr('RIDE. REMEMBER. REPEAT.'),
+              style: const TextStyle(
                 color: OdoColors.lime,
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
@@ -119,11 +122,11 @@ class _StoryHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.only(left: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
             child: Text(
-              'Every kilometre tells part of your story.',
-              style: TextStyle(
+              context.tr('Every kilometre tells part of your story.'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 24,
                 height: 1.12,

@@ -1,0 +1,350 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+enum AppLocale { en, ru }
+
+abstract interface class LocalePreferenceStorage {
+  Future<String?> readLocale();
+  Future<void> writeLocale(String value);
+}
+
+class SecureLocalePreferenceStorage implements LocalePreferenceStorage {
+  const SecureLocalePreferenceStorage({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const _localeKey = 'odo.locale';
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> readLocale() => _storage.read(key: _localeKey);
+
+  @override
+  Future<void> writeLocale(String value) =>
+      _storage.write(key: _localeKey, value: value);
+}
+
+class LocaleController extends ChangeNotifier {
+  LocaleController({LocalePreferenceStorage? storage})
+    : _storage = storage ?? const SecureLocalePreferenceStorage();
+
+  final LocalePreferenceStorage _storage;
+  AppLocale _locale = AppLocale.en;
+
+  AppLocale get locale => _locale;
+  Locale get materialLocale => Locale(_locale.name);
+  bool get isRussian => _locale == AppLocale.ru;
+
+  Future<void> initialize() async {
+    try {
+      _locale = await _storage.readLocale() == AppLocale.ru.name
+          ? AppLocale.ru
+          : AppLocale.en;
+    } catch (_) {
+      _locale = AppLocale.en;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggle() async {
+    _locale = isRussian ? AppLocale.en : AppLocale.ru;
+    notifyListeners();
+    try {
+      await _storage.writeLocale(_locale.name);
+    } catch (_) {
+      // The in-memory preference still works if device storage is unavailable.
+    }
+  }
+
+  String translate(String english, [Map<String, Object> values = const {}]) {
+    var message = isRussian ? (_russian[english] ?? english) : english;
+    for (final entry in values.entries) {
+      message = message.replaceAll('{${entry.key}}', '${entry.value}');
+    }
+    return message;
+  }
+}
+
+class LocaleControllerScope extends InheritedNotifier<LocaleController> {
+  const LocaleControllerScope({
+    super.key,
+    required LocaleController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static LocaleController of(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<LocaleControllerScope>();
+    assert(scope != null, 'LocaleControllerScope was not found');
+    return scope!.notifier!;
+  }
+}
+
+extension OdoLocalization on BuildContext {
+  LocaleController get localeController => LocaleControllerScope.of(this);
+  AppLocale get appLocale => localeController.locale;
+
+  String tr(String english, [Map<String, Object> values = const {}]) =>
+      localeController.translate(english, values);
+}
+
+const _russian = <String, String>{
+  'Back': 'Назад',
+  'Cancel': 'Отмена',
+  'Delete': 'Удалить',
+  'Done': 'Готово',
+  'Settings': 'Настройки',
+  'Try again': 'Повторить',
+  'Refresh': 'Обновить',
+  'Email address': 'Адрес электронной почты',
+  'Password': 'Пароль',
+  'New password': 'Новый пароль',
+  'Confirm password': 'Подтвердите пароль',
+  'Confirm new password': 'Подтвердите новый пароль',
+  'Current password': 'Текущий пароль',
+  'Use at least 12 characters.': 'Используйте не менее 12 символов.',
+  'Show password': 'Показать пароль',
+  'Hide password': 'Скрыть пароль',
+  'Switch to light theme': 'Переключить на светлую тему',
+  'Switch to dark theme': 'Переключить на тёмную тему',
+  'Switch to Russian': 'Переключить на русский язык',
+  'Switch to English': 'Переключить на английский язык',
+  'RIDE. REMEMBER. REPEAT.': 'ЕДЬТЕ. ПОМНИТЕ. ПОВТОРЯЙТЕ.',
+  'Every kilometre tells part of your story.':
+      'Каждый километр — часть вашей истории.',
+  'Loading your account…': 'Загружаем ваш аккаунт…',
+  'Welcome back': 'С возвращением',
+  'Sign in to Odo': 'Войдите в Odo',
+  'Pick up where your last ride ended.':
+      'Продолжайте с того места, где закончилась последняя поездка.',
+  'New to Odo?': 'Впервые в Odo?',
+  'Create an account': 'Создать аккаунт',
+  'Resend the verification email': 'Отправить письмо подтверждения повторно',
+  'Forgot password?': 'Забыли пароль?',
+  'Sign in': 'Войти',
+  'Signing in…': 'Выполняется вход…',
+  'Join the ride': 'Присоединяйтесь',
+  'Create your account': 'Создайте аккаунт',
+  'Start building a record of every road, route, and milestone.':
+      'Сохраняйте каждую дорогу, маршрут и важное достижение.',
+  'Already have an account?': 'Уже есть аккаунт?',
+  'Create account': 'Создать аккаунт',
+  'Creating account…': 'Создаём аккаунт…',
+  'Account recovery': 'Восстановление аккаунта',
+  'Reset your password': 'Сбросьте пароль',
+  'Enter your account email and we will send you a secure reset link.':
+      'Введите почту аккаунта, и мы отправим безопасную ссылку для сброса.',
+  'Back to sign in': 'Вернуться ко входу',
+  'Send reset link': 'Отправить ссылку',
+  'Sending reset link…': 'Отправляем ссылку…',
+  'Choose a new password': 'Выберите новый пароль',
+  'Secure your account': 'Защитите аккаунт',
+  'Your new password will sign out any other active sessions.':
+      'Новый пароль завершит все остальные активные сеансы.',
+  'Update password': 'Обновить пароль',
+  'Updating password…': 'Обновляем пароль…',
+  'One more step': 'Ещё один шаг',
+  'Check your email': 'Проверьте почту',
+  'Open the verification link we sent you, then return to sign in.':
+      'Откройте отправленную ссылку подтверждения и вернитесь ко входу.',
+  'Sending…': 'Отправляем…',
+  'Email verification': 'Подтверждение почты',
+  'You are verified': 'Почта подтверждена',
+  'This link did not work': 'Ссылка не сработала',
+  'Confirming your email': 'Подтверждаем почту',
+  'Confirming your email address…': 'Подтверждаем адрес почты…',
+  'A verified email keeps your account secure and recoverable.':
+      'Подтверждённая почта защищает аккаунт и помогает его восстановить.',
+  'Continue to sign in': 'Перейти ко входу',
+  'Request another verification email': 'Запросить новое письмо подтверждения',
+  'This verification link is missing its token.':
+      'В ссылке подтверждения отсутствует токен.',
+  'This password reset link is missing its token.':
+      'В ссылке сброса пароля отсутствует токен.',
+  'Passwords do not match': 'Пароли не совпадают',
+  'New passwords do not match': 'Новые пароли не совпадают',
+  'Your new password must be different from your current password':
+      'Новый пароль должен отличаться от текущего',
+  'Password changed successfully': 'Пароль успешно изменён',
+  'Enter your email address': 'Введите адрес электронной почты',
+  'Enter a valid email address': 'Введите корректный адрес электронной почты',
+  'Enter your password': 'Введите пароль',
+  'Enter a password': 'Введите пароль',
+  'Use at least 12 characters': 'Используйте не менее 12 символов',
+  'Use no more than 128 characters': 'Используйте не более 128 символов',
+  'Invalid email or password': 'Неверная почта или пароль',
+  'Email address is not verified': 'Адрес электронной почты не подтверждён',
+  'Current password is incorrect': 'Текущий пароль неверен',
+  'Your session has expired': 'Срок действия сеанса истёк',
+  'Unable to reach Odo. Check your connection and try again.':
+      'Не удалось связаться с Odo. Проверьте подключение и повторите попытку.',
+  'Something went wrong': 'Что-то пошло не так',
+  'Authentication required': 'Требуется авторизация',
+  'Invalid or expired access token':
+      'Недействительный или истёкший токен доступа',
+  'Session is no longer active': 'Сеанс больше не активен',
+  'Invalid or expired refresh token':
+      'Недействительный или истёкший токен обновления',
+  'Insufficient permissions': 'Недостаточно прав',
+  'Saved route not found': 'Сохранённый маршрут не найден',
+  'Shared route not found': 'Опубликованный маршрут не найден',
+  'The routing service is unavailable': 'Сервис маршрутизации недоступен',
+  'The routing service could not respond': 'Сервис маршрутизации не ответил',
+  'Odo took too long to respond. Please try again.':
+      'Odo отвечает слишком долго. Повторите попытку.',
+  'Odo took too long to calculate the route. Please try again.':
+      'Odo слишком долго строит маршрут. Повторите попытку.',
+  'The Odo server address is invalid.': 'Адрес сервера Odo указан неверно.',
+  'The Odo server returned an invalid response.':
+      'Сервер Odo вернул некорректный ответ.',
+  'The Odo server returned an invalid route.':
+      'Сервер Odo вернул некорректный маршрут.',
+  'The Odo server returned invalid routes.':
+      'Сервер Odo вернул некорректные маршруты.',
+  'The Odo server returned an invalid ride.':
+      'Сервер Odo вернул некорректную поездку.',
+  'The ride is saved and waiting to sync.':
+      'Поездка сохранена и ожидает синхронизации.',
+  'The ride could not be synced.': 'Не удалось синхронизировать поездку.',
+  'Registration successful. Check your email to verify your account':
+      'Регистрация завершена. Проверьте почту, чтобы подтвердить аккаунт',
+  'If an account exists for that email, a password reset link has been sent':
+      'Если аккаунт с такой почтой существует, ссылка для сброса отправлена',
+  'If an unverified account exists for that email, a verification link has been sent':
+      'Если неподтверждённый аккаунт существует, ссылка отправлена',
+  'Email confirmed': 'Почта подтверждена',
+  'Password reset successfully': 'Пароль успешно сброшен',
+  'YOUR PROFILE': 'ВАШ ПРОФИЛЬ',
+  'Ready for the next ride?': 'Готовы к следующей поездке?',
+  'Ride': 'Поездка',
+  'My routes': 'Мои маршруты',
+  'Statistics': 'Статистика',
+  'Security': 'Безопасность',
+  'Sign out': 'Выйти',
+  'Signing out…': 'Выходим…',
+  'Delete saved route?': 'Удалить сохранённый маршрут?',
+  '“{name}” will be permanently removed from your profile.':
+      'Маршрут «{name}» будет навсегда удалён из профиля.',
+  '“{name}” was deleted.': 'Маршрут «{name}» удалён.',
+  'Share this route?': 'Поделиться маршрутом?',
+  'Other Odo users will be able to view “{name}” and download its GPX track.':
+      'Другие пользователи Odo смогут увидеть маршрут «{name}» и скачать GPX-трек.',
+  'Share': 'Поделиться',
+  'Shared': 'Опубликован',
+  '“{name}” is now visible in Social.':
+      'Маршрут «{name}» теперь виден в Сообществе.',
+  '“{name}” is no longer shared.': 'Маршрут «{name}» больше не опубликован.',
+  'GPX route exported from Odo.': 'GPX-маршрут экспортирован из Odo.',
+  'Loading your routes…': 'Загружаем ваши маршруты…',
+  'Routes could not be loaded': 'Не удалось загрузить маршруты',
+  'No saved routes yet': 'Сохранённых маршрутов пока нет',
+  'Routes you save in Odo will appear here, ready for your next ride.':
+      'Сохранённые в Odo маршруты появятся здесь и будут готовы к поездке.',
+  'Routes saved from the planner live here.':
+      'Здесь находятся маршруты, сохранённые в планировщике.',
+  'Delete route': 'Удалить маршрут',
+  'Saved {date}': 'Сохранён {date}',
+  'Completed {date}': 'Завершён {date}',
+  'DISTANCE': 'РАССТОЯНИЕ',
+  'RIDE TIME': 'ВРЕМЯ В ПУТИ',
+  'TIME': 'ВРЕМЯ',
+  'AVG SPEED': 'СР. СКОРОСТЬ',
+  'POINTS': 'ТОЧКИ',
+  'PLANNED': 'ЗАПЛАНИРОВАН',
+  'COMPLETED': 'ЗАВЕРШЁН',
+  'Preparing…': 'Подготавливаем…',
+  'Export GPX': 'Экспорт GPX',
+  'ACCOUNT SETTINGS': 'НАСТРОЙКИ АККАУНТА',
+  'Manage how you sign in to {email}.': 'Настройте вход для {email}.',
+  'Updating it signs out your other Odo sessions.':
+      'Обновление завершит другие сеансы Odo.',
+  'Statistics could not be loaded': 'Не удалось загрузить статистику',
+  'No statistics yet': 'Статистики пока нет',
+  'Save a route to start building your riding overview.':
+      'Сохраните маршрут, чтобы начать собирать статистику поездок.',
+  'RIDE STATISTICS': 'СТАТИСТИКА ПОЕЗДОК',
+  'Your riding overview': 'Обзор ваших поездок',
+  'A snapshot built from every route saved to your profile.':
+      'Сводка по всем маршрутам, сохранённым в профиле.',
+  'TOTAL DISTANCE': 'ОБЩАЯ ДИСТАНЦИЯ',
+  'SAVED ROUTES': 'МАРШРУТОВ',
+  'ESTIMATED TIME': 'РАСЧЁТНОЕ ВРЕМЯ',
+  'AVERAGE ROUTE': 'СРЕДНИЙ МАРШРУТ',
+  'Personal bests': 'Личные рекорды',
+  'Longest route': 'Самый длинный маршрут',
+  'Longest estimated ride': 'Самая долгая поездка',
+  'Recent distance': 'Недавняя дистанция',
+  'Your eight most recently saved routes.':
+      'Восемь последних сохранённых маршрутов.',
+  'Where are we riding?': 'Куда поедем?',
+  'Record a new ride or follow one of your saved routes.':
+      'Запишите новую поездку или выберите сохранённый маршрут.',
+  'Track ride': 'Записать поездку',
+  'Planned route': 'Маршрут',
+  'PLANNED RIDE': 'ЗАПЛАНИРОВАННАЯ ПОЕЗДКА',
+  'Start this route': 'Начать маршрут',
+  'Clear planned route': 'Убрать маршрут',
+  'Choose a saved route': 'Выберите сохранённый маршрут',
+  'Create and save a route in the Odo web planner first.':
+      'Сначала создайте и сохраните маршрут в веб-планировщике Odo.',
+  'Routing you to the start of “{name}”.':
+      'Строим путь к началу маршрута «{name}».',
+  'The ride could not be started. Please try again.':
+      'Не удалось начать поездку. Повторите попытку.',
+  'Odo could not plan a route to the starting point. Please try again.':
+      'Odo не удалось построить путь к начальной точке. Повторите попытку.',
+  'That planned route could not be loaded.':
+      'Не удалось загрузить запланированный маршрут.',
+  'Finish this ride?': 'Завершить поездку?',
+  'The completed ride will be saved to your account.':
+      'Завершённая поездка будет сохранена в аккаунте.',
+  'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.':
+      'Поездка будет сохранена. Маршрут завершится только рядом с финишной точкой.',
+  'Keep riding': 'Продолжить поездку',
+  'Finish ride': 'Завершить',
+  'Ride saved': 'Поездка сохранена',
+  'This ride is synced with your Odo account.':
+      'Поездка синхронизирована с аккаунтом Odo.',
+  'This ride is stored on your phone and will sync automatically.':
+      'Поездка сохранена на телефоне и синхронизируется автоматически.',
+  'The planned route remains planned because Odo could not confirm that you finished near its destination.':
+      'Маршрут остаётся запланированным: Odo не удалось подтвердить финиш рядом с конечной точкой.',
+  'The planned route is now completed.': 'Маршрут завершён.',
+  'The planned route will be completed when the ride syncs.':
+      'Маршрут завершится после синхронизации поездки.',
+  'Discard this ride?': 'Удалить эту поездку?',
+  'The recorded route and ride statistics will be lost.':
+      'Записанный путь и статистика поездки будут потеряны.',
+  'Keep ride': 'Оставить поездку',
+  'Discard': 'Удалить',
+  'RECORDING RIDE': 'ЗАПИСЬ ПОЕЗДКИ',
+  'RIDE PAUSED': 'ПОЕЗДКА ПРИОСТАНОВЛЕНА',
+  'Discard ride': 'Удалить поездку',
+  'Resume': 'Продолжить',
+  'Pause': 'Пауза',
+  'Finish': 'Финиш',
+  'Center on my location': 'Показать моё местоположение',
+  'Map view': 'Карта',
+  'Glance view': 'Навигация',
+  'Route': 'Маршрут',
+  'Compass': 'Компас',
+  'Follow the line · {distance} left':
+      'Следуйте по линии · осталось {distance}',
+  'Choose your way · {distance} direct': 'Выберите путь · напрямую {distance}',
+  'Route bends left': 'Маршрут поворачивает налево',
+  'Route bends right': 'Маршрут поворачивает направо',
+  'Continue on route': 'Продолжайте по маршруту',
+  'Destination ahead': 'Финиш впереди',
+  'DIRECT TO DESTINATION': 'НАПРЯМУЮ К ФИНИШУ',
+  'Your location is unavailable right now.':
+      'Сейчас ваше местоположение недоступно.',
+  'GPS signal was lost. Odo will continue when it returns.':
+      'Сигнал GPS потерян. Odo продолжит запись после его восстановления.',
+  'Location permission is needed to track your route.':
+      'Для записи маршрута требуется доступ к местоположению.',
+  'Allow location access in Settings to track your route.':
+      'Разрешите доступ к местоположению в настройках.',
+  'Turn on location services to track a ride.':
+      'Включите геолокацию для записи поездки.',
+};

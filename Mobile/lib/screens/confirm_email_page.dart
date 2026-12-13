@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -60,9 +61,9 @@ class _ConfirmEmailPageState extends State<ConfirmEmailPage> {
   @override
   Widget build(BuildContext context) {
     final title = switch (_state) {
-      _ConfirmationState.confirmed => 'You are verified',
-      _ConfirmationState.failed => 'This link did not work',
-      _ConfirmationState.confirming => 'Confirming your email',
+      _ConfirmationState.confirmed => context.tr('You are verified'),
+      _ConfirmationState.failed => context.tr('This link did not work'),
+      _ConfirmationState.confirming => context.tr('Confirming your email'),
     };
     final tone = switch (_state) {
       _ConfirmationState.confirmed => StatusTone.success,
@@ -71,15 +72,16 @@ class _ConfirmEmailPageState extends State<ConfirmEmailPage> {
     };
 
     return AuthScaffold(
-      eyebrow: 'Email verification',
+      eyebrow: context.tr('Email verification'),
       title: title,
-      description:
-          'A verified email keeps your account secure and recoverable.',
+      description: context.tr(
+        'A verified email keeps your account secure and recoverable.',
+      ),
       footer: _state == _ConfirmationState.confirmed
           ? FilledButton(
               onPressed: () =>
                   Navigator.of(context).popUntil((route) => route.isFirst),
-              child: const Text('Continue to sign in'),
+              child: Text(context.tr('Continue to sign in')),
             )
           : TextButton(
               onPressed: () => Navigator.of(context).pushReplacement(
@@ -88,9 +90,9 @@ class _ConfirmEmailPageState extends State<ConfirmEmailPage> {
                       CheckEmailPage(authController: widget.authController),
                 ),
               ),
-              child: const Text('Request another verification email'),
+              child: Text(context.tr('Request another verification email')),
             ),
-      child: StatusBanner(_message, tone: tone),
+      child: StatusBanner(context.tr(_message), tone: tone),
     );
   }
 }

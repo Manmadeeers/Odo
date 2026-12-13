@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/locale_controller.dart';
 import '../profile/profile_formatters.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
@@ -31,13 +32,13 @@ class ProfileRoutesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Loading your routes…'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(context.tr('Loading your routes…')),
           ],
         ),
       );
@@ -46,19 +47,20 @@ class ProfileRoutesView extends StatelessWidget {
     if (error != null) {
       return _RoutesState(
         icon: Icons.cloud_off_rounded,
-        title: 'Routes could not be loaded',
-        description: error!,
-        actionLabel: 'Try again',
+        title: context.tr('Routes could not be loaded'),
+        description: context.tr(error!),
+        actionLabel: context.tr('Try again'),
         onAction: onRetry,
       );
     }
 
     if (routes.isEmpty) {
-      return const _RoutesState(
+      return _RoutesState(
         icon: Icons.directions_bike_rounded,
-        title: 'No saved routes yet',
-        description:
-            'Routes you save in Odo will appear here, ready for your next ride.',
+        title: context.tr('No saved routes yet'),
+        description: context.tr(
+          'Routes you save in Odo will appear here, ready for your next ride.',
+        ),
       );
     }
 
@@ -68,9 +70,12 @@ class ProfileRoutesView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
         children: [
-          Text('My routes', style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            context.tr('My routes'),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const SizedBox(height: 4),
-          const Text('Routes saved from the planner live here.'),
+          Text(context.tr('Routes saved from the planner live here.')),
           const SizedBox(height: 20),
           for (final route in routes) ...[
             _SavedRouteCard(
@@ -106,6 +111,7 @@ class _SavedRouteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final russian = context.appLocale == AppLocale.ru;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -160,8 +166,18 @@ class _SavedRouteCard extends StatelessWidget {
                         _RouteStatusBadge(status: route.status),
                         Text(
                           route.completedAt == null
-                              ? 'Saved ${formatSavedDate(route.createdAt)}'
-                              : 'Completed ${formatSavedDate(route.completedAt!)}',
+                              ? context.tr('Saved {date}', {
+                                  'date': formatSavedDate(
+                                    route.createdAt,
+                                    russian: context.appLocale == AppLocale.ru,
+                                  ),
+                                })
+                              : context.tr('Completed {date}', {
+                                  'date': formatSavedDate(
+                                    route.completedAt!,
+                                    russian: context.appLocale == AppLocale.ru,
+                                  ),
+                                }),
                         ),
                       ],
                     ),
@@ -169,7 +185,7 @@ class _SavedRouteCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Delete route',
+                tooltip: context.tr('Delete route'),
                 color: OdoColors.danger,
                 onPressed: isBusy ? null : onDelete,
                 icon: const Icon(Icons.delete_outline_rounded),
@@ -180,14 +196,17 @@ class _SavedRouteCard extends StatelessWidget {
           Row(
             children: [
               _RouteMetric(
-                label: 'DISTANCE',
-                value: formatDistance(route.distanceMeters),
+                label: context.tr('DISTANCE'),
+                value: formatDistance(route.distanceMeters, russian: russian),
               ),
               _RouteMetric(
-                label: 'RIDE TIME',
-                value: formatDuration(route.durationSeconds),
+                label: context.tr('RIDE TIME'),
+                value: formatDuration(route.durationSeconds, russian: russian),
               ),
-              _RouteMetric(label: 'POINTS', value: '${route.waypointCount}'),
+              _RouteMetric(
+                label: context.tr('POINTS'),
+                value: '${route.waypointCount}',
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -202,7 +221,9 @@ class _SavedRouteCard extends StatelessWidget {
                         : Icons.share_outlined,
                     size: 19,
                   ),
-                  label: Text(route.isShared ? 'Shared' : 'Share'),
+                  label: Text(
+                    route.isShared ? context.tr('Shared') : context.tr('Share'),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -215,7 +236,11 @@ class _SavedRouteCard extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.ios_share_rounded, size: 19),
-                  label: Text(isBusy ? 'Preparing…' : 'Export GPX'),
+                  label: Text(
+                    isBusy
+                        ? context.tr('Preparing…')
+                        : context.tr('Export GPX'),
+                  ),
                 ),
               ),
             ],
@@ -244,7 +269,7 @@ class _RouteStatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        completed ? 'COMPLETED' : 'PLANNED',
+        completed ? context.tr('COMPLETED') : context.tr('PLANNED'),
         style: TextStyle(
           color: completed ? theme.odoSuccess : theme.colorScheme.onSurface,
           fontSize: 9,

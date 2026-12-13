@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/locale_controller.dart';
 import '../profile/profile_formatters.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
@@ -22,6 +23,7 @@ class ProfileStatisticsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final russian = context.appLocale == AppLocale.ru;
     if (isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -39,16 +41,16 @@ class ProfileStatisticsView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Statistics could not be loaded',
+                context.tr('Statistics could not be loaded'),
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              Text(error!, textAlign: TextAlign.center),
+              Text(context.tr(error!), textAlign: TextAlign.center),
               const SizedBox(height: 20),
               FilledButton.tonal(
                 onPressed: onRetry,
-                child: const Text('Try again'),
+                child: Text(context.tr('Try again')),
               ),
             ],
           ),
@@ -69,12 +71,14 @@ class ProfileStatisticsView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'No statistics yet',
+                context.tr('No statistics yet'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Save a route to start building your riding overview.',
+              Text(
+                context.tr(
+                  'Save a route to start building your riding overview.',
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -107,7 +111,7 @@ class ProfileStatisticsView extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
         children: [
           Text(
-            'RIDE STATISTICS',
+            context.tr('RIDE STATISTICS'),
             style: TextStyle(
               color: Theme.of(context).odoSuccess,
               fontSize: 11,
@@ -117,12 +121,14 @@ class ProfileStatisticsView extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your riding overview',
+            context.tr('Your riding overview'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          const Text(
-            'A snapshot built from every route saved to your profile.',
+          Text(
+            context.tr(
+              'A snapshot built from every route saved to your profile.',
+            ),
           ),
           const SizedBox(height: 22),
           GridView.count(
@@ -134,46 +140,58 @@ class ProfileStatisticsView extends StatelessWidget {
             childAspectRatio: 1.42,
             children: [
               _SummaryCard(
-                label: 'TOTAL DISTANCE',
-                value: formatDistance(totalDistance),
+                label: context.tr('TOTAL DISTANCE'),
+                value: formatDistance(totalDistance, russian: russian),
                 featured: true,
               ),
-              _SummaryCard(label: 'SAVED ROUTES', value: '${routes.length}'),
               _SummaryCard(
-                label: 'ESTIMATED TIME',
-                value: formatDuration(totalDuration),
+                label: context.tr('SAVED ROUTES'),
+                value: '${routes.length}',
               ),
               _SummaryCard(
-                label: 'AVERAGE ROUTE',
-                value: formatDistance(totalDistance / routes.length),
+                label: context.tr('ESTIMATED TIME'),
+                value: formatDuration(totalDuration, russian: russian),
+              ),
+              _SummaryCard(
+                label: context.tr('AVERAGE ROUTE'),
+                value: formatDistance(
+                  totalDistance / routes.length,
+                  russian: russian,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 24),
           _StatisticsPanel(
-            title: 'Personal bests',
+            title: context.tr('Personal bests'),
             child: Column(
               children: [
                 _PersonalBest(
                   icon: Icons.route_rounded,
-                  label: 'Longest route',
+                  label: context.tr('Longest route'),
                   name: longestRoute.name,
-                  value: formatDistance(longestRoute.distanceMeters),
+                  value: formatDistance(
+                    longestRoute.distanceMeters,
+                    russian: russian,
+                  ),
                 ),
                 const Divider(height: 28),
                 _PersonalBest(
                   icon: Icons.timer_outlined,
-                  label: 'Longest estimated ride',
+                  label: context.tr('Longest estimated ride'),
                   name: longestRide.name,
-                  value: formatDuration(longestRide.durationSeconds),
+                  value: formatDuration(
+                    longestRide.durationSeconds,
+                    russian: russian,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
           _StatisticsPanel(
-            title: 'Recent distance',
-            subtitle: 'Your eight most recently saved routes.',
+            title: context.tr('Recent distance'),
+            subtitle: context.tr('Your eight most recently saved routes.'),
             child: SizedBox(
               height: 190,
               child: Row(
@@ -185,12 +203,15 @@ class ProfileStatisticsView extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: Tooltip(
                           message:
-                              '${route.name}: ${formatDistance(route.distanceMeters)}',
+                              '${route.name}: ${formatDistance(route.distanceMeters, russian: russian)}',
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               Text(
-                                formatDistance(route.distanceMeters),
+                                formatDistance(
+                                  route.distanceMeters,
+                                  russian: russian,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.fade,
                                 style: const TextStyle(

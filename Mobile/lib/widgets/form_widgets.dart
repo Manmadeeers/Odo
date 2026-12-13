@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/locale_controller.dart';
 import '../theme/odo_theme.dart';
 
 enum StatusTone { error, success, info }
@@ -106,7 +107,9 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         helperText: widget.hint,
         suffixIcon: IconButton(
-          tooltip: _obscure ? 'Show password' : 'Hide password',
+          tooltip: _obscure
+              ? context.tr('Show password')
+              : context.tr('Hide password'),
           onPressed: widget.enabled
               ? () => setState(() => _obscure = !_obscure)
               : null,

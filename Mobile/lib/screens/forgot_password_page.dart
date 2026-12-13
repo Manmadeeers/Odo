@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -49,13 +50,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      eyebrow: 'Account recovery',
-      title: 'Reset your password',
-      description:
-          'Enter your account email and we will send you a secure reset link.',
+      eyebrow: context.tr('Account recovery'),
+      title: context.tr('Reset your password'),
+      description: context.tr(
+        'Enter your account email and we will send you a secure reset link.',
+      ),
       footer: TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Back to sign in'),
+        child: Text(context.tr('Back to sign in')),
       ),
       child: Form(
         key: _formKey,
@@ -63,22 +65,28 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_status != null)
-              StatusBanner(_status!, tone: StatusTone.success),
-            if (_error != null) StatusBanner(_error!, tone: StatusTone.error),
+              StatusBanner(context.tr(_status!), tone: StatusTone.success),
+            if (_error != null)
+              StatusBanner(context.tr(_error!), tone: StatusTone.error),
             TextFormField(
               controller: _emailController,
-              validator: validateEmail,
+              validator: (value) {
+                final message = validateEmail(value);
+                return message == null ? null : context.tr(message);
+              },
               autofillHints: const [AutofillHints.email],
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email address'),
+              decoration: InputDecoration(
+                labelText: context.tr('Email address'),
+              ),
             ),
             const SizedBox(height: 22),
             SubmitButton(
-              label: 'Send reset link',
-              busyLabel: 'Sending reset link…',
+              label: context.tr('Send reset link'),
+              busyLabel: context.tr('Sending reset link…'),
               isBusy: _isSubmitting,
               onPressed: _submit,
             ),

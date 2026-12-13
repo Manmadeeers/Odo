@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -63,14 +64,15 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      eyebrow: 'One more step',
-      title: 'Check your email',
-      description:
-          'Open the verification link we sent you, then return to sign in.',
+      eyebrow: context.tr('One more step'),
+      title: context.tr('Check your email'),
+      description: context.tr(
+        'Open the verification link we sent you, then return to sign in.',
+      ),
       footer: TextButton(
         onPressed: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
-        child: const Text('Back to sign in'),
+        child: Text(context.tr('Back to sign in')),
       ),
       child: Form(
         key: _formKey,
@@ -78,21 +80,27 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_status != null)
-              StatusBanner(_status!, tone: StatusTone.success),
-            if (_error != null) StatusBanner(_error!, tone: StatusTone.error),
+              StatusBanner(context.tr(_status!), tone: StatusTone.success),
+            if (_error != null)
+              StatusBanner(context.tr(_error!), tone: StatusTone.error),
             TextFormField(
               controller: _emailController,
-              validator: validateEmail,
+              validator: (value) {
+                final message = validateEmail(value);
+                return message == null ? null : context.tr(message);
+              },
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email address'),
+              decoration: InputDecoration(
+                labelText: context.tr('Email address'),
+              ),
             ),
             const SizedBox(height: 22),
             SubmitButton(
-              label: 'Resend verification email',
-              busyLabel: 'Sending…',
+              label: context.tr('Resend the verification email'),
+              busyLabel: context.tr('Sending…'),
               isBusy: _isSubmitting,
               onPressed: _submit,
             ),

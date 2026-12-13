@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../theme/odo_theme.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -74,11 +75,16 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
   @override
   Widget build(BuildContext context) {
     final email = widget.authController.user?.email ?? '';
+    String? validator(String? value) {
+      final message = validateNewPassword(value);
+      return message == null ? null : context.tr(message);
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
       children: [
         Text(
-          'ACCOUNT SETTINGS',
+          context.tr('ACCOUNT SETTINGS'),
           style: TextStyle(
             color: Theme.of(context).odoSuccess,
             fontSize: 11,
@@ -87,9 +93,14 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
           ),
         ),
         const SizedBox(height: 4),
-        Text('Security', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          context.tr('Security'),
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 4),
-        Text('Manage how you sign in to $email.'),
+        Text(
+          context.tr('Manage how you sign in to {email}.', {'email': email}),
+        ),
         const SizedBox(height: 22),
         Container(
           padding: const EdgeInsets.all(20),
@@ -126,7 +137,7 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Password',
+                            context.tr('Password'),
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 19,
@@ -134,8 +145,10 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          const Text(
-                            'Updating it signs out your other Odo sessions.',
+                          Text(
+                            context.tr(
+                              'Updating it signs out your other Odo sessions.',
+                            ),
                           ),
                         ],
                       ),
@@ -144,38 +157,38 @@ class _ProfileSecurityViewState extends State<ProfileSecurityView> {
                 ),
                 const SizedBox(height: 22),
                 if (_status != null)
-                  StatusBanner(_status!, tone: StatusTone.success),
+                  StatusBanner(context.tr(_status!), tone: StatusTone.success),
                 if (_error != null)
-                  StatusBanner(_error!, tone: StatusTone.error),
+                  StatusBanner(context.tr(_error!), tone: StatusTone.error),
                 PasswordField(
                   controller: _currentPasswordController,
-                  label: 'Current password',
-                  validator: validateNewPassword,
+                  label: context.tr('Current password'),
+                  validator: validator,
                   autofillHints: const [AutofillHints.password],
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 16),
                 PasswordField(
                   controller: _newPasswordController,
-                  label: 'New password',
-                  hint: 'Use at least 12 characters.',
-                  validator: validateNewPassword,
+                  label: context.tr('New password'),
+                  hint: context.tr('Use at least 12 characters.'),
+                  validator: validator,
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 16),
                 PasswordField(
                   controller: _confirmationController,
-                  label: 'Confirm new password',
-                  validator: validateNewPassword,
+                  label: context.tr('Confirm new password'),
+                  validator: validator,
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _changePassword(),
                 ),
                 const SizedBox(height: 22),
                 SubmitButton(
-                  label: 'Update password',
-                  busyLabel: 'Updating password…',
+                  label: context.tr('Update password'),
+                  busyLabel: context.tr('Updating password…'),
                   isBusy: _isSubmitting,
                   onPressed: _changePassword,
                 ),
