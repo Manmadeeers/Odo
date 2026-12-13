@@ -84,7 +84,6 @@ class _RideHomeViewState extends State<RideHomeView>
   LocationSettingsTarget? _locationSettingsTarget;
   bool _showGlanceNavigator = false;
   bool _ridePanelExpanded = true;
-  GlanceNavigationMode _glanceMode = GlanceNavigationMode.route;
 
   @override
   void initState() {
@@ -800,14 +799,6 @@ class _RideHomeViewState extends State<RideHomeView>
     });
   }
 
-  void _toggleGlanceMode() {
-    setState(() {
-      _glanceMode = _glanceMode == GlanceNavigationMode.route
-          ? GlanceNavigationMode.compass
-          : GlanceNavigationMode.route;
-    });
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -842,7 +833,6 @@ class _RideHomeViewState extends State<RideHomeView>
                   draft?.plannedRouteName ??
                   _selectedRoute?.name ??
                   context.tr('Planned route'),
-              mode: _glanceMode,
               headingDegrees: heading,
               bottomInset: _ridePanelExpanded ? 205 : 88,
             ),
@@ -961,15 +951,6 @@ class _RideHomeViewState extends State<RideHomeView>
             child: _DisplayModeButton(
               showGlanceNavigator: _showGlanceNavigator,
               onPressed: _toggleGlanceNavigator,
-            ),
-          ),
-        if (_showGlanceNavigator && navigationPoints.isNotEmpty)
-          Positioned(
-            top: 14,
-            right: 14,
-            child: _GlanceModeButton(
-              mode: _glanceMode,
-              onPressed: _toggleGlanceMode,
             ),
           ),
         if (!_showGlanceNavigator)
@@ -1095,50 +1076,6 @@ class _DisplayModeButton extends StatelessWidget {
                   color: showGlanceNavigator
                       ? OdoColors.forestDeep
                       : Theme.of(context).colorScheme.onSurface,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GlanceModeButton extends StatelessWidget {
-  const _GlanceModeButton({required this.mode, required this.onPressed});
-
-  final GlanceNavigationMode mode;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final showCompass = mode == GlanceNavigationMode.route;
-    final label = context.tr(showCompass ? 'Compass' : 'Route');
-    return Material(
-      color: OdoColors.lime,
-      elevation: 5,
-      borderRadius: BorderRadius.circular(99),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(99),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                showCompass ? Icons.explore_rounded : Icons.route_rounded,
-                size: 18,
-                color: OdoColors.forestDeep,
-              ),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: OdoColors.forestDeep,
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
                 ),

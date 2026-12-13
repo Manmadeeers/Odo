@@ -329,16 +329,10 @@ const _russian = <String, String>{
   'Center on my location': 'Показать моё местоположение',
   'Map view': 'Карта',
   'Glance view': 'Навигация',
-  'Route': 'Маршрут',
-  'Compass': 'Компас',
-  'Follow the line · {distance} left':
-      'Следуйте по линии · осталось {distance}',
-  'Choose your way · {distance} direct': 'Выберите путь · напрямую {distance}',
   'Route bends left': 'Маршрут поворачивает налево',
   'Route bends right': 'Маршрут поворачивает направо',
   'Continue on route': 'Продолжайте по маршруту',
   'Destination ahead': 'Финиш впереди',
-  'DIRECT TO DESTINATION': 'НАПРЯМУЮ К ФИНИШУ',
   'Your location is unavailable right now.':
       'Сейчас ваше местоположение недоступно.',
   'GPS signal was lost. Odo will continue when it returns.':

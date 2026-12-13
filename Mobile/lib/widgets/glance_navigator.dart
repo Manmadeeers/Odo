@@ -8,8 +8,6 @@ import '../profile/profile_formatters.dart';
 import '../theme/odo_theme.dart';
 import '../tracking/tracking_models.dart';
 
-enum GlanceNavigationMode { route, compass }
-
 enum GlanceCue { straight, left, right, arrive }
 
 class GlanceNavigationSnapshot {
@@ -20,8 +18,6 @@ class GlanceNavigationSnapshot {
     required this.nextCueMeters,
     required this.cue,
     required this.headingDegrees,
-    required this.destinationBearingDegrees,
-    required this.destinationDirectMeters,
   });
 
   factory GlanceNavigationSnapshot.calculate({
@@ -37,8 +33,6 @@ class GlanceNavigationSnapshot {
         nextCueMeters: 0,
         cue: GlanceCue.arrive,
         headingDegrees: headingDegrees ?? 0,
-        destinationBearingDegrees: 0,
-        destinationDirectMeters: 0,
       );
     }
 
@@ -97,7 +91,6 @@ class GlanceNavigationSnapshot {
       cue = GlanceCue.straight;
     }
 
-    final destination = route.last;
     return GlanceNavigationSnapshot(
       closestIndex: closestIndex,
       progress: totalMeters <= 0
@@ -107,8 +100,6 @@ class GlanceNavigationSnapshot {
       nextCueMeters: cueMeters,
       cue: cue,
       headingDegrees: headingDegrees ?? fallbackHeading,
-      destinationBearingDegrees: _bearingDegrees(current, destination),
-      destinationDirectMeters: _distanceMeters(current, destination),
     );
   }
 
@@ -118,11 +109,6 @@ class GlanceNavigationSnapshot {
   final double nextCueMeters;
   final GlanceCue cue;
   final double headingDegrees;
-  final double destinationBearingDegrees;
-  final double destinationDirectMeters;
-
-  double get compassAngleRadians =>
-      _signedAngle(destinationBearingDegrees - headingDegrees) * math.pi / 180;
 
   double get headingAngleRadians => headingDegrees * math.pi / 180;
 }
@@ -134,7 +120,6 @@ class GlanceNavigator extends StatelessWidget {
     required this.currentPoint,
     required this.recordedPoints,
     required this.routeName,
-    required this.mode,
     this.headingDegrees,
     this.bottomInset = 88,
   });
@@ -143,13 +128,11 @@ class GlanceNavigator extends StatelessWidget {
   final TrackedPoint? currentPoint;
   final List<TrackedPoint> recordedPoints;
   final String routeName;
-  final GlanceNavigationMode mode;
   final double? headingDegrees;
   final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
-    final russian = context.appLocale == AppLocale.ru;
     final current = currentPoint == null
         ? route.first
         : LatLng(currentPoint!.latitude, currentPoint!.longitude);
@@ -170,20 +153,18 @@ class GlanceNavigator extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(10, 64, 10, bottomInset),
           child: Column(
             children: [
-              if (mode == GlanceNavigationMode.route) ...[
-                Text(
-                  routeName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                  ),
+              Text(
+                routeName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
                 ),
-                const SizedBox(height: 14),
-              ],
+              ),
+              const SizedBox(height: 14),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -212,16 +193,11 @@ class GlanceNavigator extends StatelessWidget {
                             ],
                           ),
                           child: ClipOval(
-                            child: mode == GlanceNavigationMode.route
-                                ? _RouteDial(
-                                    route: route,
-                                    current: current,
-                                    snapshot: snapshot,
-                                  )
-                                : _CompassDial(
-                                    snapshot: snapshot,
-                                    routeName: routeName,
-                                  ),
+                            child: _RouteDial(
+                              route: route,
+                              current: current,
+                              snapshot: snapshot,
+                            ),
                           ),
                         ),
                       ),
@@ -230,22 +206,7 @@ class GlanceNavigator extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              if (mode == GlanceNavigationMode.route)
-                _RouteGuidancePanel(snapshot: snapshot)
-              else
-                Text(
-                  context.tr('Choose your way · {distance} direct', {
-                    'distance': formatDistance(
-                      snapshot.destinationDirectMeters,
-                      russian: russian,
-                    ),
-                  }),
-                  style: const TextStyle(
-                    color: Color(0xFFB8C2BD),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              _RouteGuidancePanel(snapshot: snapshot),
             ],
           ),
         ),
@@ -405,80 +366,6 @@ class _RouteGuidancePanel extends StatelessWidget {
   }
 }
 
-class _CompassDial extends StatelessWidget {
-  const _CompassDial({required this.snapshot, required this.routeName});
-
-  final GlanceNavigationSnapshot snapshot;
-  final String routeName;
-
-  @override
-  Widget build(BuildContext context) {
-    final russian = context.appLocale == AppLocale.ru;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        CustomPaint(painter: _CompassDialPainter()),
-        Positioned(
-          top: 28,
-          left: 44,
-          right: 44,
-          child: Text(
-            routeName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        Center(
-          child: Transform.rotate(
-            angle: snapshot.compassAngleRadians,
-            child: const Icon(
-              Icons.navigation_rounded,
-              size: 118,
-              color: OdoColors.lime,
-              shadows: [Shadow(color: Colors.black, blurRadius: 18)],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 40,
-          right: 40,
-          bottom: 35,
-          child: Column(
-            children: [
-              Text(
-                formatDistance(
-                  snapshot.destinationDirectMeters,
-                  russian: russian,
-                ),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                context.tr('DIRECT TO DESTINATION'),
-                style: const TextStyle(
-                  color: Color(0xFFAAB5AF),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _RouteDialPainter extends CustomPainter {
   _RouteDialPainter({
     required this.route,
@@ -560,33 +447,6 @@ class _RouteDialPainter extends CustomPainter {
         oldDelegate.closestIndex != closestIndex ||
         oldDelegate.route != route;
   }
-}
-
-class _CompassDialPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final paint = Paint()
-      ..color = const Color(0xFF34413A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final ratio in [0.26, 0.4]) {
-      canvas.drawCircle(center, size.shortestSide * ratio, paint);
-    }
-    for (var index = 0; index < 12; index += 1) {
-      final angle = index * math.pi / 6;
-      final outer = size.shortestSide * 0.44;
-      final inner = index % 3 == 0 ? outer - 14 : outer - 7;
-      canvas.drawLine(
-        center + Offset(math.sin(angle) * inner, -math.cos(angle) * inner),
-        center + Offset(math.sin(angle) * outer, -math.cos(angle) * outer),
-        paint..strokeWidth = index % 3 == 0 ? 2 : 1,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 IconData _cueIcon(GlanceCue cue) => switch (cue) {
