@@ -37,6 +37,50 @@ void main() {
     expect(routes.single.status, SavedRouteStatus.planned);
   });
 
+  test('plans an approach from the rider to a route starting point', () async {
+    final api = RoutingApi(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/routes/preview');
+        expect(request.headers['authorization'], 'Bearer access-token');
+        expect(jsonDecode(request.body), {
+          'locations': [
+            {'lat': 53.9, 'lon': 27.56},
+            {'lat': 53.91, 'lon': 27.58},
+          ],
+          'prioritizeBikeRoutes': false,
+        });
+        return http.Response(
+          jsonEncode({
+            'distanceMeters': 1800,
+            'durationSeconds': 420,
+            'polylinePrecision': 6,
+            'legs': [
+              {
+                'distanceMeters': 1800,
+                'durationSeconds': 420,
+                'encodedPolyline': '??A@',
+                'maneuvers': <Object>[],
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    final preview = await api.preview(
+      accessToken: 'access-token',
+      locations: const [
+        RoutePoint(latitude: 53.9, longitude: 27.56),
+        RoutePoint(latitude: 53.91, longitude: 27.58),
+      ],
+    );
+
+    expect(preview.distanceMeters, 1800);
+    expect(preview.legs.single.encodedPolyline, '??A@');
+  });
+
   test('updates route sharing', () async {
     final api = RoutingApi(
       client: MockClient((request) async {

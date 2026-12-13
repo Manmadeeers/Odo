@@ -49,6 +49,7 @@ class _RideHomeViewState extends State<RideHomeView> {
   static const _routeFinishRadiusMeters = 75.0;
   static const _maxFinishPointAccuracyMeters = 50.0;
   static const _maxFinishPointAge = Duration(minutes: 2);
+  static const _routeStartRadiusMeters = 50.0;
 
   final _mapController = MapController();
   late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
@@ -61,8 +62,10 @@ class _RideHomeViewState extends State<RideHomeView> {
   TrackedPoint? _currentPoint;
   SavedRoute? _selectedRoute;
   List<LatLng> _plannedPoints = const [];
+  List<LatLng> _approachPoints = const [];
   bool _isPreparing = false;
   bool _isFinishing = false;
+  bool _isRestoringDraftRoute = false;
   bool _mapReady = false;
   String? _locationMessage;
   LocationSettingsTarget? _locationSettingsTarget;
@@ -83,7 +86,7 @@ class _RideHomeViewState extends State<RideHomeView> {
       final route = widget.routes
           .where((candidate) => candidate.id == draft!.plannedRouteId)
           .firstOrNull;
-      if (route != null) await _loadPlannedRoute(route, fit: false);
+      if (route != null) await _restoreDraftRoute(route, draft!);
     }
     if (draft?.status == RideStatus.recording) {
       await _resumeLocationStream(addInitialPoint: false);
@@ -92,6 +95,39 @@ class _RideHomeViewState extends State<RideHomeView> {
       await _locateUser(moveMap: true);
     }
     unawaited(_syncPending());
+  }
+
+  @override
+  void didUpdateWidget(covariant RideHomeView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final draft = _draft;
+    if (draft == null ||
+        draft.plannedRouteId == null ||
+        _plannedPoints.isNotEmpty ||
+        _isRestoringDraftRoute ||
+        identical(oldWidget.routes, widget.routes)) {
+      return;
+    }
+    final route = widget.routes
+        .where((candidate) => candidate.id == draft.plannedRouteId)
+        .firstOrNull;
+    if (route != null) unawaited(_restoreDraftRoute(route, draft));
+  }
+
+  Future<void> _restoreDraftRoute(SavedRoute route, RideDraft draft) async {
+    if (_isRestoringDraftRoute) return;
+    _isRestoringDraftRoute = true;
+    try {
+      await _loadPlannedRoute(route, fit: false);
+      if (!mounted || _draft?.clientId != draft.clientId) return;
+      setState(() {
+        _approachPoints = draft.approachPoints
+            .map((point) => LatLng(point.latitude, point.longitude))
+            .toList(growable: false);
+      });
+    } finally {
+      _isRestoringDraftRoute = false;
+    }
   }
 
   Future<void> _locateUser({required bool moveMap}) async {
@@ -180,25 +216,105 @@ class _RideHomeViewState extends State<RideHomeView> {
   Future<void> _startRide({SavedRoute? plannedRoute}) async {
     setState(() => _isPreparing = true);
     try {
+      final hasApproach = plannedRoute == null
+          ? false
+          : await _prepareApproachToPlannedRoute();
       final now = DateTime.now();
       final draft = RideDraft.start(
         clientId: _newClientId(),
         now: now,
         plannedRouteId: plannedRoute?.id,
         plannedRouteName: plannedRoute?.name,
+        approachPoints: _approachPoints
+            .map(
+              (point) => RoutePoint(
+                latitude: point.latitude,
+                longitude: point.longitude,
+              ),
+            )
+            .toList(growable: false),
       );
       setState(() => _draft = draft);
       await _store.saveActive(draft);
       await _resumeLocationStream(addInitialPoint: true);
       _startClock();
+      if (hasApproach && mounted) {
+        _showMessage('Routing you to the start of “${plannedRoute.name}”.');
+      }
     } on Object {
       if (_draft?.points.isEmpty ?? false) {
         await _store.clearActive();
         if (mounted) setState(() => _draft = null);
       }
+      if (mounted) {
+        _showMessage(
+          plannedRoute == null
+              ? 'The ride could not be started. Please try again.'
+              : 'Odo could not plan a route to the starting point. Please try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isPreparing = false);
     }
+  }
+
+  Future<bool> _prepareApproachToPlannedRoute() async {
+    if (_plannedPoints.isEmpty) {
+      throw StateError('The planned route has no geometry.');
+    }
+
+    final currentPoint = await _locationService.current();
+    if (!mounted) throw StateError('The ride screen was closed.');
+    setState(() => _currentPoint = currentPoint);
+
+    final routeStart = _plannedPoints.first;
+    final startPoint = TrackedPoint(
+      latitude: routeStart.latitude,
+      longitude: routeStart.longitude,
+      recordedAt: currentPoint.recordedAt,
+      accuracyMeters: 0,
+    );
+    if (distanceBetween(currentPoint, startPoint) <= _routeStartRadiusMeters) {
+      setState(() => _approachPoints = const []);
+      return false;
+    }
+
+    final preview = await widget.authController.runAuthenticated(
+      (token) => widget.routingApi.preview(
+        accessToken: token,
+        locations: [
+          RoutePoint(
+            latitude: currentPoint.latitude,
+            longitude: currentPoint.longitude,
+          ),
+          RoutePoint(
+            latitude: routeStart.latitude,
+            longitude: routeStart.longitude,
+          ),
+        ],
+      ),
+    );
+    final approachPoints = preview.legs
+        .expand((leg) => decodePolyline6(leg.encodedPolyline))
+        .map((point) => LatLng(point.latitude, point.longitude))
+        .toList(growable: false);
+    if (approachPoints.isEmpty) {
+      throw StateError('The route to the starting point has no geometry.');
+    }
+    if (!mounted) throw StateError('The ride screen was closed.');
+    setState(() => _approachPoints = approachPoints);
+    _fitNavigationRoute([...approachPoints, ..._plannedPoints]);
+    return true;
+  }
+
+  void _fitNavigationRoute(List<LatLng> points) {
+    if (!_mapReady || points.isEmpty) return;
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: points,
+        padding: const EdgeInsets.fromLTRB(36, 80, 36, 300),
+      ),
+    );
   }
 
   Future<void> _pauseRide() async {
@@ -279,6 +395,7 @@ class _RideHomeViewState extends State<RideHomeView> {
       _draft = null;
       _selectedRoute = null;
       _plannedPoints = const [];
+      _approachPoints = const [];
       _isFinishing = false;
     });
 
@@ -527,15 +644,9 @@ class _RideHomeViewState extends State<RideHomeView> {
       setState(() {
         _selectedRoute = route;
         _plannedPoints = points;
+        _approachPoints = const [];
       });
-      if (fit && _mapReady && points.isNotEmpty) {
-        _mapController.fitCamera(
-          CameraFit.coordinates(
-            coordinates: points,
-            padding: const EdgeInsets.fromLTRB(36, 80, 36, 300),
-          ),
-        );
-      }
+      if (fit) _fitNavigationRoute(points);
     } on Object {
       if (mounted) _showMessage('That planned route could not be loaded.');
     } finally {
@@ -594,15 +705,18 @@ class _RideHomeViewState extends State<RideHomeView> {
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
+    final navigationPoints = _approachPoints.isEmpty
+        ? _plannedPoints
+        : [..._approachPoints, ..._plannedPoints];
     final recordedPoints =
         draft?.points.map(_latLng).toList() ?? const <LatLng>[];
     final current = _currentPoint;
 
     return Stack(
       children: [
-        if (_showGlanceNavigator && _plannedPoints.isNotEmpty)
+        if (_showGlanceNavigator && navigationPoints.isNotEmpty)
           GlanceNavigator(
-            route: _plannedPoints,
+            route: navigationPoints,
             currentPoint: current,
             recordedPoints: draft?.points ?? const [],
             routeName:
@@ -632,6 +746,18 @@ class _RideHomeViewState extends State<RideHomeView> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.odo.odo_mobile',
               ),
+              if (_approachPoints.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _approachPoints,
+                      color: Theme.of(context).odoSuccess,
+                      strokeWidth: 6,
+                      borderColor: Colors.white.withValues(alpha: 0.8),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
               if (_plannedPoints.isNotEmpty)
                 PolylineLayer(
                   polylines: [
@@ -699,7 +825,7 @@ class _RideHomeViewState extends State<RideHomeView> {
               ),
             ],
           ),
-        if (_plannedPoints.isNotEmpty)
+        if (navigationPoints.isNotEmpty)
           Positioned(
             top: 14,
             left: 14,
@@ -722,7 +848,7 @@ class _RideHomeViewState extends State<RideHomeView> {
           ),
         if (_locationMessage != null)
           Positioned(
-            top: _plannedPoints.isEmpty ? 14 : 64,
+            top: navigationPoints.isEmpty ? 14 : 64,
             left: 14,
             right: 72,
             child: Material(
@@ -763,6 +889,7 @@ class _RideHomeViewState extends State<RideHomeView> {
             onClearPlannedRoute: () => setState(() {
               _selectedRoute = null;
               _plannedPoints = const [];
+              _approachPoints = const [];
               _showGlanceNavigator = false;
             }),
             onPause: _pauseRide,

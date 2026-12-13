@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:odo_mobile/routing/routing_models.dart';
 import 'package:odo_mobile/tracking/tracking_models.dart';
 
 void main() {
@@ -38,6 +39,10 @@ void main() {
       now: startedAt,
       plannedRouteId: '67e45f89-a530-4904-b18d-68ca0edfb090',
       plannedRouteName: 'River loop',
+      approachPoints: const [
+        RoutePoint(latitude: 53.89, longitude: 27.55),
+        RoutePoint(latitude: 53.9, longitude: 27.56),
+      ],
     ).addPoint(point(53.9, 27.56, 0));
 
     final restored = RideDraft.fromJson(draft.toJson());
@@ -46,6 +51,8 @@ void main() {
     expect(restored.plannedRouteName, 'River loop');
     expect(restored.points, hasLength(1));
     expect(restored.points.single.headingDegrees, 87);
+    expect(restored.approachPoints, hasLength(2));
+    expect(restored.approachPoints.first.latitude, 53.89);
   });
 
   test('records a fresh finish point without adding artificial distance', () {
