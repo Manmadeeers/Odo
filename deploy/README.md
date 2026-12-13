@@ -101,6 +101,9 @@ curl -fsS https://203.0.113.10/api/health
 curl -I https://203.0.113.10/
 ```
 
+To add sample captured territories after the territory migration has been
+deployed, follow [SEED_TERRITORIES.md](SEED_TERRITORIES.md).
+
 ## Operations
 
 ```bash
