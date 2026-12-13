@@ -47,4 +47,21 @@ void main() {
     expect(restored.points, hasLength(1));
     expect(restored.points.single.headingDegrees, 87);
   });
+
+  test('records a fresh finish point without adding artificial distance', () {
+    final firstPoint = point(53.9, 27.56, 0);
+    final finishPoint = point(53.91, 27.58, 120);
+    final draft = RideDraft.start(
+      clientId: 'fda9c762-4b1f-48bb-9134-132f807993bf',
+      now: startedAt,
+    ).addPoint(firstPoint);
+
+    final ride = draft.finish(
+      startedAt.add(const Duration(minutes: 2)),
+      finalPoint: finishPoint,
+    );
+
+    expect(ride.points, [firstPoint, finishPoint]);
+    expect(ride.distanceMeters, 0);
+  });
 }

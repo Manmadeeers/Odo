@@ -45,6 +45,10 @@ class RideHomeView extends StatefulWidget {
 
 class _RideHomeViewState extends State<RideHomeView> {
   static const _fallbackCenter = LatLng(53.9006, 27.5590);
+  // Keep these thresholds aligned with the API's completion policy.
+  static const _routeFinishRadiusMeters = 75.0;
+  static const _maxFinishPointAccuracyMeters = 50.0;
+  static const _maxFinishPointAge = Duration(minutes: 2);
 
   final _mapController = MapController();
   late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
@@ -236,8 +240,10 @@ class _RideHomeViewState extends State<RideHomeView> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Finish this ride?'),
-        content: const Text(
-          'The completed route will be saved to your account.',
+        content: Text(
+          draft.plannedRouteId == null
+              ? 'The completed ride will be saved to your account.'
+              : 'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.',
         ),
         actions: [
           TextButton(
@@ -258,11 +264,14 @@ class _RideHomeViewState extends State<RideHomeView> {
     _positionSubscription = null;
     _clock?.cancel();
 
-    var finalDraft = draft;
-    if (finalDraft.points.isEmpty && _currentPoint != null) {
-      finalDraft = finalDraft.addPoint(_currentPoint!);
-    }
-    final ride = finalDraft.finish(DateTime.now());
+    final finalPoint = await _captureFinishPoint();
+    final finishedAt = DateTime.now();
+    final reachedPlannedDestination = _reachedPlannedDestination(
+      draft,
+      finalPoint,
+      finishedAt,
+    );
+    final ride = draft.finish(finishedAt, finalPoint: finalPoint);
     await _store.addCompleted(ride);
     await _store.clearActive();
     if (!mounted) return;
@@ -301,9 +310,11 @@ class _RideHomeViewState extends State<RideHomeView> {
             ),
             const SizedBox(height: 14),
             Text(
-              synced
-                  ? 'This ride is synced with your Odo account.'
-                  : 'This ride is stored on your phone and will sync automatically.',
+              _rideSavedMessage(
+                synced: synced,
+                followedPlannedRoute: draft.plannedRouteId != null,
+                reachedPlannedDestination: reachedPlannedDestination,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -316,6 +327,58 @@ class _RideHomeViewState extends State<RideHomeView> {
         ],
       ),
     );
+  }
+
+  Future<TrackedPoint?> _captureFinishPoint() async {
+    try {
+      final point = await _locationService.current();
+      if (mounted) setState(() => _currentPoint = point);
+      return point;
+    } on Object {
+      return _currentPoint;
+    }
+  }
+
+  bool _reachedPlannedDestination(
+    RideDraft draft,
+    TrackedPoint? finalPoint,
+    DateTime finishedAt,
+  ) {
+    if (draft.plannedRouteId == null ||
+        finalPoint == null ||
+        _plannedPoints.isEmpty ||
+        finalPoint.accuracyMeters > _maxFinishPointAccuracyMeters ||
+        finishedAt.difference(finalPoint.recordedAt).abs() >
+            _maxFinishPointAge) {
+      return false;
+    }
+
+    final destination = _plannedPoints.last;
+    final destinationPoint = TrackedPoint(
+      latitude: destination.latitude,
+      longitude: destination.longitude,
+      recordedAt: finalPoint.recordedAt,
+      accuracyMeters: 0,
+    );
+    return distanceBetween(finalPoint, destinationPoint) <=
+        _routeFinishRadiusMeters;
+  }
+
+  String _rideSavedMessage({
+    required bool synced,
+    required bool followedPlannedRoute,
+    required bool reachedPlannedDestination,
+  }) {
+    final syncMessage = synced
+        ? 'This ride is synced with your Odo account.'
+        : 'This ride is stored on your phone and will sync automatically.';
+    if (!followedPlannedRoute) return syncMessage;
+    if (!reachedPlannedDestination) {
+      return '$syncMessage The planned route remains planned because Odo could not confirm that you finished near its destination.';
+    }
+    return synced
+        ? '$syncMessage The planned route is now completed.'
+        : '$syncMessage The planned route will be completed when the ride syncs.';
   }
 
   Future<void> _cancelRide() async {

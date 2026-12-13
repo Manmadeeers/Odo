@@ -23,6 +23,14 @@ const input = {
       altitudeMeters: null,
       speedMetersPerSecond: null,
     },
+    {
+      lat: 53.9,
+      lon: 27.56,
+      recordedAt: '2026-12-04T08:20:00.000Z',
+      accuracyMeters: 4,
+      altitudeMeters: null,
+      speedMetersPerSecond: null,
+    },
   ],
 };
 
@@ -33,6 +41,10 @@ describe('ActivitiesService', () => {
     const route = {
       id: input.plannedRouteId,
       userId: 'user-1',
+      locations: [
+        { lat: 53.89, lon: 27.55 },
+        { lat: 53.9, lon: 27.56 },
+      ],
       status: SavedRouteStatus.PLANNED,
       completedAt: null,
     } as SavedRoute;
@@ -84,7 +96,7 @@ describe('ActivitiesService', () => {
       finishedAt: new Date(input.finishedAt),
       durationSeconds: 1200,
       distanceMeters: 5400,
-      pointCount: 1,
+      pointCount: 2,
       createdAt,
       status: 'completed',
     });
@@ -107,6 +119,10 @@ describe('ActivitiesService', () => {
     const retriedRoute = {
       id: input.plannedRouteId,
       userId: 'user-1',
+      locations: [
+        { lat: 53.89, lon: 27.55 },
+        { lat: 53.9, lon: 27.56 },
+      ],
       status: SavedRouteStatus.PLANNED,
       completedAt: null,
     } as SavedRoute;
@@ -136,5 +152,45 @@ describe('ActivitiesService', () => {
       userId: 'user-1',
     });
     expect(saveRoute).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a planned route open when the ride ends away from its destination', async () => {
+    const route = {
+      id: input.plannedRouteId,
+      userId: 'user-1',
+      locations: [
+        { lat: 53.89, lon: 27.55 },
+        { lat: 53.91, lon: 27.58 },
+      ],
+      status: SavedRouteStatus.PLANNED,
+      completedAt: null,
+    } as SavedRoute;
+    const saved = {
+      id: 'bfb7e85f-c009-4af6-9314-c625657ef245',
+      userId: 'user-1',
+      ...input,
+      startedAt: new Date(input.startedAt),
+      finishedAt: new Date(input.finishedAt),
+      createdAt: new Date('2026-12-04T08:20:01.000Z'),
+    } as TrackedActivity;
+    const activitiesRepository = {
+      findOneBy: vi.fn().mockResolvedValue(null),
+      create: vi.fn((activity: TrackedActivity) => activity),
+      save: vi.fn().mockResolvedValue(saved),
+    } as unknown as Repository<TrackedActivity>;
+    const saveRoute = vi.fn();
+    const routesRepository = {
+      findOneBy: vi.fn().mockResolvedValue(route),
+      save: saveRoute,
+    } as unknown as Repository<SavedRoute>;
+
+    await new ActivitiesService(activitiesRepository, routesRepository).create(
+      'user-1',
+      input,
+    );
+
+    expect(route.status).toBe(SavedRouteStatus.PLANNED);
+    expect(route.completedAt).toBeNull();
+    expect(saveRoute).not.toHaveBeenCalled();
   });
 });
