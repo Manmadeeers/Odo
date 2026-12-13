@@ -600,15 +600,31 @@ class _RideHomeViewState extends State<RideHomeView>
         content: Text(
           context.tr('The recorded route and ride statistics will be lost.'),
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('Keep ride')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: OdoColors.danger),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('Discard')),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(context.tr('Keep ride')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    backgroundColor: OdoColors.danger,
+                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(context.tr('Discard')),
+                ),
+              ),
+            ],
           ),
         ],
       ),
