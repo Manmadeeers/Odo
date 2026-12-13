@@ -17,10 +17,18 @@ mode points directly toward the destination for freeform riding. Bend cues are
 derived from the saved route geometry; they are not street-name turn-by-turn
 instructions.
 
+On the regular map, the rider marker follows the phone compass while stationary
+and GPS course while moving. Heading changes are smoothed, and the marker keeps
+its last reliable direction when a sensor reading is temporarily unavailable.
+
 The signed-in profile also mirrors the web account area: users can browse,
 refresh, share, export, and delete saved routes, review route-based riding
 statistics, and manage their password. GPX exports open the platform share
 sheet so they can be saved or sent directly to another mapping app.
+
+The interface supports English and Russian. English is used by default, and the
+language button in the authentication header or signed-in app bar switches the
+locale immediately and remembers the selection on the device.
 
 The routing API client also supports the shared `prioritizeBikeRoutes`
 preference. It defaults to `false` for backward compatibility and can be

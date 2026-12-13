@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:odo_mobile/i18n/locale_controller.dart';
 import 'package:odo_mobile/tracking/tracking_models.dart';
 import 'package:odo_mobile/widgets/glance_navigator.dart';
 
@@ -63,15 +64,18 @@ void main() {
 
     Future<void> pumpMode(GlanceNavigationMode mode) {
       return tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: GlanceNavigator(
-              route: route,
-              currentPoint: current,
-              recordedPoints: const [],
-              routeName: 'River loop',
-              mode: mode,
-              onModeChanged: (_) {},
+        LocaleControllerScope(
+          controller: LocaleController(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: GlanceNavigator(
+                route: route,
+                currentPoint: current,
+                recordedPoints: const [],
+                routeName: 'River loop',
+                mode: mode,
+                onModeChanged: (_) {},
+              ),
             ),
           ),
         ),

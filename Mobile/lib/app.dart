@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'auth/auth_controller.dart';
+import 'i18n/locale_controller.dart';
 import 'screens/account_page.dart';
 import 'screens/confirm_email_page.dart';
 import 'screens/login_page.dart';
@@ -16,10 +18,12 @@ class OdoApp extends StatefulWidget {
   const OdoApp({
     super.key,
     required this.authController,
+    required this.localeController,
     required this.themeController,
   });
 
   final AuthController authController;
+  final LocaleController localeController;
   final ThemeController themeController;
 
   @override
@@ -95,34 +99,44 @@ class _OdoAppState extends State<OdoApp> {
   void dispose() {
     _linkSubscription?.cancel();
     widget.authController.dispose();
+    widget.localeController.dispose();
     widget.themeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ThemeControllerScope(
-      controller: widget.themeController,
-      child: AnimatedBuilder(
-        animation: widget.themeController,
-        builder: (context, _) => MaterialApp(
-          title: 'Odo',
-          debugShowCheckedModeBanner: false,
-          navigatorKey: _navigatorKey,
-          theme: buildOdoLightTheme(),
-          darkTheme: buildOdoDarkTheme(),
-          themeMode: widget.themeController.themeMode,
-          home: AnimatedBuilder(
-            animation: widget.authController,
-            builder: (context, _) {
-              if (widget.authController.isInitializing) {
-                return const SplashPage();
-              }
-              if (widget.authController.isAuthenticated) {
-                return AccountPage(authController: widget.authController);
-              }
-              return LoginPage(authController: widget.authController);
-            },
+    return LocaleControllerScope(
+      controller: widget.localeController,
+      child: ThemeControllerScope(
+        controller: widget.themeController,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([
+            widget.themeController,
+            widget.localeController,
+          ]),
+          builder: (context, _) => MaterialApp(
+            title: 'Odo',
+            debugShowCheckedModeBanner: false,
+            navigatorKey: _navigatorKey,
+            theme: buildOdoLightTheme(),
+            darkTheme: buildOdoDarkTheme(),
+            themeMode: widget.themeController.themeMode,
+            locale: widget.localeController.materialLocale,
+            supportedLocales: const [Locale('en'), Locale('ru')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: AnimatedBuilder(
+              animation: widget.authController,
+              builder: (context, _) {
+                if (widget.authController.isInitializing) {
+                  return const SplashPage();
+                }
+                if (widget.authController.isAuthenticated) {
+                  return AccountPage(authController: widget.authController);
+                }
+                return LoginPage(authController: widget.authController);
+              },
+            ),
           ),
         ),
       ),

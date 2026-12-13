@@ -8,11 +8,14 @@ import 'package:latlong2/latlong.dart';
 import '../api/activities_api.dart';
 import '../api/routing_api.dart';
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../profile/profile_formatters.dart';
 import '../routing/polyline6.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
 import '../tracking/activity_store.dart';
+import '../tracking/heading_service.dart';
+import '../tracking/heading_utils.dart';
 import '../tracking/location_service.dart';
 import '../tracking/tracking_models.dart';
 import '../widgets/glance_navigator.dart';
@@ -22,28 +25,33 @@ class RideHomeView extends StatefulWidget {
     super.key,
     required this.authController,
     required this.routingApi,
+    this.isVisible = true,
     required this.routes,
     required this.routesLoading,
     required this.routesError,
     required this.onRefreshRoutes,
     this.activitiesApi,
+    this.headingService,
     this.locationService,
   });
 
   final AuthController authController;
   final RoutingApi routingApi;
+  final bool isVisible;
   final List<SavedRoute> routes;
   final bool routesLoading;
   final String? routesError;
   final Future<void> Function() onRefreshRoutes;
   final ActivitiesApi? activitiesApi;
+  final HeadingService? headingService;
   final LocationService? locationService;
 
   @override
   State<RideHomeView> createState() => _RideHomeViewState();
 }
 
-class _RideHomeViewState extends State<RideHomeView> {
+class _RideHomeViewState extends State<RideHomeView>
+    with WidgetsBindingObserver {
   static const _fallbackCenter = LatLng(53.9006, 27.5590);
   // Keep these thresholds aligned with the API's completion policy.
   static const _routeFinishRadiusMeters = 75.0;
@@ -53,13 +61,18 @@ class _RideHomeViewState extends State<RideHomeView> {
 
   final _mapController = MapController();
   late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
+  late final _headingService = widget.headingService ?? DeviceHeadingService();
   late final _locationService = widget.locationService ?? LocationService();
   late final _store = ActivityStore(userId: widget.authController.user!.id);
 
   StreamSubscription<TrackedPoint>? _positionSubscription;
+  StreamSubscription<double>? _headingSubscription;
   Timer? _clock;
+  final ValueNotifier<double?> _displayHeading = ValueNotifier(null);
   RideDraft? _draft;
   TrackedPoint? _currentPoint;
+  double? _compassHeading;
+  bool _isAppResumed = true;
   SavedRoute? _selectedRoute;
   List<LatLng> _plannedPoints = const [];
   List<LatLng> _approachPoints = const [];
@@ -75,6 +88,10 @@ class _RideHomeViewState extends State<RideHomeView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _isAppResumed =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _syncHeadingSubscription();
     _restore();
   }
 
@@ -100,6 +117,9 @@ class _RideHomeViewState extends State<RideHomeView> {
   @override
   void didUpdateWidget(covariant RideHomeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      _syncHeadingSubscription();
+    }
     final draft = _draft;
     if (draft == null ||
         draft.plannedRouteId == null ||
@@ -112,6 +132,51 @@ class _RideHomeViewState extends State<RideHomeView> {
         .where((candidate) => candidate.id == draft.plannedRouteId)
         .firstOrNull;
     if (route != null) unawaited(_restoreDraftRoute(route, draft));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppResumed = state == AppLifecycleState.resumed;
+    _syncHeadingSubscription();
+  }
+
+  void _syncHeadingSubscription() {
+    if (!widget.isVisible || !_isAppResumed) {
+      _headingSubscription?.cancel();
+      _headingSubscription = null;
+      return;
+    }
+    if (_headingSubscription != null) return;
+    _headingSubscription = _headingService.headings.listen(
+      (heading) {
+        _compassHeading = heading;
+        _updateDisplayHeading();
+      },
+      onError: (_) {
+        _headingSubscription = null;
+      },
+      onDone: () => _headingSubscription = null,
+    );
+  }
+
+  void _updateDisplayHeading([TrackedPoint? point]) {
+    if (!mounted) return;
+    final position = point ?? _currentPoint;
+    final target = preferredHeading(
+      gpsHeading: position?.headingDegrees,
+      speedMetersPerSecond: position?.speedMetersPerSecond,
+      compassHeading: _compassHeading,
+    );
+    if (target == null) return;
+    final movingWithGps =
+        position?.headingDegrees != null &&
+        (position?.speedMetersPerSecond ?? 0) >=
+            movingHeadingThresholdMetersPerSecond;
+    _displayHeading.value = smoothHeading(
+      _displayHeading.value,
+      target,
+      smoothingFactor: movingWithGps ? 0.45 : 0.22,
+    );
   }
 
   Future<void> _restoreDraftRoute(SavedRoute route, RideDraft draft) async {
@@ -139,19 +204,22 @@ class _RideHomeViewState extends State<RideHomeView> {
         _locationMessage = null;
         _locationSettingsTarget = null;
       });
+      _updateDisplayHeading(point);
       if (moveMap && _mapReady) {
         _mapController.move(_latLng(point), 15.5);
       }
     } on LocationTrackingException catch (error) {
       if (!mounted) return;
       setState(() {
-        _locationMessage = error.message;
+        _locationMessage = context.tr(error.message);
         _locationSettingsTarget = error.settingsTarget;
       });
     } on Object {
       if (mounted) {
         setState(() {
-          _locationMessage = 'Your location is unavailable right now.';
+          _locationMessage = context.tr(
+            'Your location is unavailable right now.',
+          );
           _locationSettingsTarget = null;
         });
       }
@@ -167,6 +235,7 @@ class _RideHomeViewState extends State<RideHomeView> {
         _locationMessage = null;
         _locationSettingsTarget = null;
       });
+      _updateDisplayHeading(point);
       if (addInitialPoint) await _acceptPoint(point);
       await _positionSubscription?.cancel();
       _positionSubscription = _locationService.watch().listen(
@@ -174,8 +243,9 @@ class _RideHomeViewState extends State<RideHomeView> {
         onError: (Object _) {
           if (mounted) {
             setState(() {
-              _locationMessage =
-                  'GPS signal was lost. Odo will continue when it returns.';
+              _locationMessage = context.tr(
+                'GPS signal was lost. Odo will continue when it returns.',
+              );
               _locationSettingsTarget = null;
             });
           }
@@ -184,7 +254,7 @@ class _RideHomeViewState extends State<RideHomeView> {
     } on LocationTrackingException catch (error) {
       if (!mounted) return;
       setState(() {
-        _locationMessage = error.message;
+        _locationMessage = context.tr(error.message);
         _locationSettingsTarget = error.settingsTarget;
       });
       rethrow;
@@ -194,6 +264,7 @@ class _RideHomeViewState extends State<RideHomeView> {
   Future<void> _acceptPoint(TrackedPoint point) async {
     if (!mounted) return;
     setState(() => _currentPoint = point);
+    _updateDisplayHeading(point);
     final draft = _draft;
     if (draft == null || draft.status != RideStatus.recording) return;
     if (point.accuracyMeters > 50 && draft.points.isNotEmpty) return;
@@ -239,7 +310,11 @@ class _RideHomeViewState extends State<RideHomeView> {
       await _resumeLocationStream(addInitialPoint: true);
       _startClock();
       if (hasApproach && mounted) {
-        _showMessage('Routing you to the start of “${plannedRoute.name}”.');
+        _showMessage(
+          context.tr('Routing you to the start of “{name}”.', {
+            'name': plannedRoute.name,
+          }),
+        );
       }
     } on Object {
       if (_draft?.points.isEmpty ?? false) {
@@ -249,8 +324,10 @@ class _RideHomeViewState extends State<RideHomeView> {
       if (mounted) {
         _showMessage(
           plannedRoute == null
-              ? 'The ride could not be started. Please try again.'
-              : 'Odo could not plan a route to the starting point. Please try again.',
+              ? context.tr('The ride could not be started. Please try again.')
+              : context.tr(
+                  'Odo could not plan a route to the starting point. Please try again.',
+                ),
         );
       }
     } finally {
@@ -266,6 +343,7 @@ class _RideHomeViewState extends State<RideHomeView> {
     final currentPoint = await _locationService.current();
     if (!mounted) throw StateError('The ride screen was closed.');
     setState(() => _currentPoint = currentPoint);
+    _updateDisplayHeading(currentPoint);
 
     final routeStart = _plannedPoints.first;
     final startPoint = TrackedPoint(
@@ -355,20 +433,22 @@ class _RideHomeViewState extends State<RideHomeView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Finish this ride?'),
+        title: Text(context.tr('Finish this ride?')),
         content: Text(
           draft.plannedRouteId == null
-              ? 'The completed ride will be saved to your account.'
-              : 'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.',
+              ? context.tr('The completed ride will be saved to your account.')
+              : context.tr(
+                  'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep riding'),
+            child: Text(context.tr('Keep riding')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Finish ride'),
+            child: Text(context.tr('Finish ride')),
           ),
         ],
       ),
@@ -408,7 +488,7 @@ class _RideHomeViewState extends State<RideHomeView> {
           Icons.emoji_events_rounded,
           color: Theme.of(context).odoSuccess,
         ),
-        title: const Text('Ride saved'),
+        title: Text(context.tr('Ride saved')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -416,12 +496,18 @@ class _RideHomeViewState extends State<RideHomeView> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _SummaryValue(
-                  label: 'DISTANCE',
-                  value: formatDistance(ride.distanceMeters),
+                  label: context.tr('DISTANCE'),
+                  value: formatDistance(
+                    ride.distanceMeters,
+                    russian: context.appLocale == AppLocale.ru,
+                  ),
                 ),
                 _SummaryValue(
-                  label: 'TIME',
-                  value: formatDuration(ride.durationSeconds),
+                  label: context.tr('TIME'),
+                  value: formatDuration(
+                    ride.durationSeconds,
+                    russian: context.appLocale == AppLocale.ru,
+                  ),
                 ),
               ],
             ),
@@ -439,7 +525,7 @@ class _RideHomeViewState extends State<RideHomeView> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
+            child: Text(context.tr('Done')),
           ),
         ],
       ),
@@ -449,7 +535,10 @@ class _RideHomeViewState extends State<RideHomeView> {
   Future<TrackedPoint?> _captureFinishPoint() async {
     try {
       final point = await _locationService.current();
-      if (mounted) setState(() => _currentPoint = point);
+      if (mounted) {
+        setState(() => _currentPoint = point);
+        _updateDisplayHeading(point);
+      }
       return point;
     } on Object {
       return _currentPoint;
@@ -487,34 +576,36 @@ class _RideHomeViewState extends State<RideHomeView> {
     required bool reachedPlannedDestination,
   }) {
     final syncMessage = synced
-        ? 'This ride is synced with your Odo account.'
-        : 'This ride is stored on your phone and will sync automatically.';
+        ? context.tr('This ride is synced with your Odo account.')
+        : context.tr(
+            'This ride is stored on your phone and will sync automatically.',
+          );
     if (!followedPlannedRoute) return syncMessage;
     if (!reachedPlannedDestination) {
-      return '$syncMessage The planned route remains planned because Odo could not confirm that you finished near its destination.';
+      return '$syncMessage ${context.tr('The planned route remains planned because Odo could not confirm that you finished near its destination.')}';
     }
     return synced
-        ? '$syncMessage The planned route is now completed.'
-        : '$syncMessage The planned route will be completed when the ride syncs.';
+        ? '$syncMessage ${context.tr('The planned route is now completed.')}'
+        : '$syncMessage ${context.tr('The planned route will be completed when the ride syncs.')}';
   }
 
   Future<void> _cancelRide() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Discard this ride?'),
-        content: const Text(
-          'The recorded route and ride statistics will be lost.',
+        title: Text(context.tr('Discard this ride?')),
+        content: Text(
+          context.tr('The recorded route and ride statistics will be lost.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep ride'),
+            child: Text(context.tr('Keep ride')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: OdoColors.danger),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Discard'),
+            child: Text(context.tr('Discard')),
           ),
         ],
       ),
@@ -579,7 +670,7 @@ class _RideHomeViewState extends State<RideHomeView> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Text(
-                  'Choose a saved route',
+                  context.tr('Choose a saved route'),
                   style: Theme.of(sheetContext).textTheme.headlineSmall,
                 ),
               ),
@@ -612,7 +703,7 @@ class _RideHomeViewState extends State<RideHomeView> {
                               ),
                             ),
                             subtitle: Text(
-                              '${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}',
+                              '${formatDistance(route.distanceMeters, russian: context.appLocale == AppLocale.ru)} · ${formatDuration(route.durationSeconds, russian: context.appLocale == AppLocale.ru)}',
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () {
@@ -648,7 +739,9 @@ class _RideHomeViewState extends State<RideHomeView> {
       });
       if (fit) _fitNavigationRoute(points);
     } on Object {
-      if (mounted) _showMessage('That planned route could not be loaded.');
+      if (mounted) {
+        _showMessage(context.tr('That planned route could not be loaded.'));
+      }
     } finally {
       if (mounted) setState(() => _isPreparing = false);
     }
@@ -696,8 +789,11 @@ class _RideHomeViewState extends State<RideHomeView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _positionSubscription?.cancel();
+    _headingSubscription?.cancel();
     _clock?.cancel();
+    _displayHeading.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -722,7 +818,7 @@ class _RideHomeViewState extends State<RideHomeView> {
             routeName:
                 draft?.plannedRouteName ??
                 _selectedRoute?.name ??
-                'Planned route',
+                context.tr('Planned route'),
             mode: _glanceMode,
             onModeChanged: (mode) => setState(() => _glanceMode = mode),
           )
@@ -798,10 +894,18 @@ class _RideHomeViewState extends State<RideHomeView> {
                             BoxShadow(color: Colors.black26, blurRadius: 8),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.navigation_rounded,
-                          size: 20,
-                          color: OdoColors.lime,
+                        child: ValueListenableBuilder<double?>(
+                          valueListenable: _displayHeading,
+                          child: const Icon(
+                            Icons.navigation_rounded,
+                            size: 20,
+                            color: OdoColors.lime,
+                          ),
+                          builder: (context, heading, child) =>
+                              Transform.rotate(
+                                angle: (heading ?? 0) * pi / 180,
+                                child: child,
+                              ),
                         ),
                       ),
                     ),
@@ -841,7 +945,7 @@ class _RideHomeViewState extends State<RideHomeView> {
             right: 14,
             child: FloatingActionButton.small(
               heroTag: 'recenter-map',
-              tooltip: 'Center on my location',
+              tooltip: context.tr('Center on my location'),
               onPressed: () => _locateUser(moveMap: true),
               child: const Icon(Icons.my_location_rounded),
             ),
@@ -868,7 +972,7 @@ class _RideHomeViewState extends State<RideHomeView> {
                     if (_locationSettingsTarget != null)
                       TextButton(
                         onPressed: _openLocationSettings,
-                        child: const Text('Settings'),
+                        child: Text(context.tr('Settings')),
                       ),
                   ],
                 ),
@@ -948,7 +1052,9 @@ class _DisplayModeButton extends StatelessWidget {
               ),
               const SizedBox(width: 7),
               Text(
-                showGlanceNavigator ? 'Map view' : 'Glance view',
+                showGlanceNavigator
+                    ? context.tr('Map view')
+                    : context.tr('Glance view'),
                 style: TextStyle(
                   color: showGlanceNavigator
                       ? OdoColors.forestDeep
@@ -1022,9 +1128,9 @@ class _RidePanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'PLANNED RIDE',
-                      style: TextStyle(
+                    Text(
+                      context.tr('PLANNED RIDE'),
+                      style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.2,
@@ -1039,13 +1145,13 @@ class _RidePanel extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${formatDistance(selected.distanceMeters)} · ${formatDuration(selected.durationSeconds)}',
+                      '${formatDistance(selected.distanceMeters, russian: context.appLocale == AppLocale.ru)} · ${formatDuration(selected.durationSeconds, russian: context.appLocale == AppLocale.ru)}',
                     ),
                   ],
                 ),
               ),
               IconButton(
-                tooltip: 'Clear planned route',
+                tooltip: context.tr('Clear planned route'),
                 onPressed: onClearPlannedRoute,
                 icon: const Icon(Icons.close_rounded),
               ),
@@ -1055,7 +1161,7 @@ class _RidePanel extends StatelessWidget {
           FilledButton.icon(
             onPressed: isBusy ? null : onStartPlannedRide,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Start this route'),
+            label: Text(context.tr('Start this route')),
           ),
         ],
       );
@@ -1066,13 +1172,15 @@ class _RidePanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Where are we riding?',
+          context.tr('Where are we riding?'),
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 4),
-        const Text('Record a new ride or follow one of your saved routes.'),
+        Text(
+          context.tr('Record a new ride or follow one of your saved routes.'),
+        ),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -1080,7 +1188,7 @@ class _RidePanel extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: isBusy ? null : onStartFreeRide,
                 icon: const Icon(Icons.fiber_manual_record_rounded, size: 18),
-                label: const Text('Track ride'),
+                label: Text(context.tr('Track ride')),
               ),
             ),
             const SizedBox(width: 10),
@@ -1091,7 +1199,7 @@ class _RidePanel extends StatelessWidget {
                 ),
                 onPressed: isBusy ? null : onChooseRoute,
                 icon: const Icon(Icons.route_rounded),
-                label: const Text('Planned route'),
+                label: Text(context.tr('Planned route')),
               ),
             ),
           ],
@@ -1118,7 +1226,7 @@ class _RidePanel extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              paused ? 'RIDE PAUSED' : 'RECORDING RIDE',
+              paused ? context.tr('RIDE PAUSED') : context.tr('RECORDING RIDE'),
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
@@ -1142,20 +1250,26 @@ class _RidePanel extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryValue(
-                label: 'TIME',
+                label: context.tr('TIME'),
                 value: _formatClock(draft.elapsedSeconds(DateTime.now())),
               ),
             ),
             Expanded(
               child: _SummaryValue(
-                label: 'DISTANCE',
-                value: formatDistance(draft.distanceMeters),
+                label: context.tr('DISTANCE'),
+                value: formatDistance(
+                  draft.distanceMeters,
+                  russian: context.appLocale == AppLocale.ru,
+                ),
               ),
             ),
             Expanded(
               child: _SummaryValue(
-                label: 'AVG SPEED',
-                value: _averageSpeed(draft),
+                label: context.tr('AVG SPEED'),
+                value: _averageSpeed(
+                  draft,
+                  russian: context.appLocale == AppLocale.ru,
+                ),
               ),
             ),
           ],
@@ -1164,7 +1278,7 @@ class _RidePanel extends StatelessWidget {
         Row(
           children: [
             IconButton.filledTonal(
-              tooltip: 'Discard ride',
+              tooltip: context.tr('Discard ride'),
               onPressed: isBusy ? null : onCancel,
               icon: const Icon(Icons.delete_outline_rounded),
             ),
@@ -1178,7 +1292,9 @@ class _RidePanel extends StatelessWidget {
                 icon: Icon(
                   paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 ),
-                label: Text(paused ? 'Resume' : 'Pause'),
+                label: Text(
+                  paused ? context.tr('Resume') : context.tr('Pause'),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1189,7 +1305,7 @@ class _RidePanel extends StatelessWidget {
                 ),
                 onPressed: isBusy ? null : onFinish,
                 icon: const Icon(Icons.stop_rounded),
-                label: const Text('Finish'),
+                label: Text(context.tr('Finish')),
               ),
             ),
           ],
@@ -1209,10 +1325,11 @@ class _RidePanel extends StatelessWidget {
     ].map((part) => part.toString().padLeft(2, '0')).join(':');
   }
 
-  String _averageSpeed(RideDraft draft) {
+  String _averageSpeed(RideDraft draft, {required bool russian}) {
     final seconds = draft.elapsedSeconds(DateTime.now());
-    if (seconds == 0) return '0.0 km/h';
-    return '${(draft.distanceMeters / seconds * 3.6).toStringAsFixed(1)} km/h';
+    final unit = russian ? 'км/ч' : 'km/h';
+    if (seconds == 0) return '0.0 $unit';
+    return '${(draft.distanceMeters / seconds * 3.6).toStringAsFixed(1)} $unit';
   }
 }
 
@@ -1266,20 +1383,24 @@ class _EmptyRoutePicker extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               error == null
-                  ? 'No saved routes yet'
-                  : 'Routes could not be loaded',
+                  ? context.tr('No saved routes yet')
+                  : context.tr('Routes could not be loaded'),
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
-              error ?? 'Create and save a route in the Odo web planner first.',
+              error == null
+                  ? context.tr(
+                      'Create and save a route in the Odo web planner first.',
+                    )
+                  : context.tr(error!),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             FilledButton.tonal(
               onPressed: () => onRefresh(),
-              child: const Text('Refresh'),
+              child: Text(context.tr('Refresh')),
             ),
           ],
         ),

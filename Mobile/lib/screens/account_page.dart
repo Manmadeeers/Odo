@@ -7,9 +7,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api/routing_api.dart';
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/language_toggle_button.dart';
 import '../widgets/validators.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'profile_routes_view.dart';
@@ -120,14 +122,17 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete saved route?'),
+        title: Text(context.tr('Delete saved route?')),
         content: Text(
-          '“${route.name}” will be permanently removed from your profile.',
+          context.tr(
+            '“{name}” will be permanently removed from your profile.',
+            {'name': route.name},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -135,7 +140,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(context.tr('Delete')),
           ),
         ],
       ),
@@ -152,7 +157,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               .where((candidate) => candidate.id != route.id)
               .toList(growable: false);
         });
-        _showMessage('“${route.name}” was deleted.');
+        _showMessage(context.tr('“{name}” was deleted.', {'name': route.name}));
       }
     });
   }
@@ -163,19 +168,21 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Share this route?'),
+          title: Text(context.tr('Share this route?')),
           content: Text(
-            'Other Odo users will be able to view “${route.name}” and '
-            'download its GPX track.',
+            context.tr(
+              'Other Odo users will be able to view “{name}” and download its GPX track.',
+              {'name': route.name},
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(context.tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Share'),
+              child: Text(context.tr('Share')),
             ),
           ],
         ),
@@ -197,8 +204,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         });
         _showMessage(
           willShare
-              ? '“${route.name}” is now visible in Social.'
-              : '“${route.name}” is no longer shared.',
+              ? context.tr('“{name}” is now visible in Social.', {
+                  'name': route.name,
+                })
+              : context.tr('“{name}” is no longer shared.', {
+                  'name': route.name,
+                }),
         );
       }
     });
@@ -223,7 +234,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         ShareParams(
           title: route.name,
           subject: '${route.name} — Odo GPX route',
-          text: 'GPX route exported from Odo.',
+          text: context.tr('GPX route exported from Odo.'),
           files: [XFile(file.path, mimeType: 'application/gpx+xml')],
           sharePositionOrigin: box == null
               ? null
@@ -252,7 +263,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(context.tr(message)),
           backgroundColor: isError ? OdoColors.danger : OdoColors.forest,
         ),
       );
@@ -281,9 +292,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         titleSpacing: 20,
         title: const OdoBrand(),
         actions: [
+          const LanguageToggleButton(),
           const ThemeToggleButton(),
           IconButton(
-            tooltip: _isLoggingOut ? 'Signing out…' : 'Sign out',
+            tooltip: _isLoggingOut
+                ? context.tr('Signing out…')
+                : context.tr('Sign out'),
             onPressed: _isLoggingOut ? null : _logout,
             icon: _isLoggingOut
                 ? const SizedBox.square(
@@ -323,7 +337,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'YOUR PROFILE',
+                            context.tr('YOUR PROFILE'),
                             style: TextStyle(
                               color: Theme.of(context).odoSuccess,
                               fontSize: 11,
@@ -333,7 +347,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'Ready for the next ride?',
+                            context.tr('Ready for the next ride?'),
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w900),
                           ),
@@ -355,6 +369,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                   RideHomeView(
                     authController: widget.authController,
                     routingApi: _routingApi,
+                    isVisible: _sectionIndex == 0,
                     routes: _routes,
                     routesLoading: _isLoading,
                     routesError: _loadError,
@@ -388,26 +403,26 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _sectionIndex,
         onDestinationSelected: _selectSection,
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map_rounded),
-            label: 'Ride',
+            label: context.tr('Ride'),
           ),
           NavigationDestination(
             icon: Icon(Icons.route_outlined),
             selectedIcon: Icon(Icons.route_rounded),
-            label: 'My routes',
+            label: context.tr('My routes'),
           ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
             selectedIcon: Icon(Icons.bar_chart_rounded),
-            label: 'Statistics',
+            label: context.tr('Statistics'),
           ),
           NavigationDestination(
             icon: Icon(Icons.shield_outlined),
             selectedIcon: Icon(Icons.shield_rounded),
-            label: 'Security',
+            label: context.tr('Security'),
           ),
         ],
       ),

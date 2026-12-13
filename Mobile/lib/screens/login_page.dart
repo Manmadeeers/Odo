@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_exception.dart';
 import '../auth/auth_controller.dart';
+import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
@@ -64,15 +65,20 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    String? validator(String? value, String? Function(String?) validate) {
+      final message = validate(value);
+      return message == null ? null : context.tr(message);
+    }
+
     return AuthScaffold(
       showBack: false,
-      eyebrow: 'Welcome back',
-      title: 'Sign in to Odo',
-      description: 'Pick up where your last ride ended.',
+      eyebrow: context.tr('Welcome back'),
+      title: context.tr('Sign in to Odo'),
+      description: context.tr('Pick up where your last ride ended.'),
       footer: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('New to Odo?'),
+          Text(context.tr('New to Odo?')),
           TextButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -80,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
                     RegisterPage(authController: widget.authController),
               ),
             ),
-            child: const Text('Create an account'),
+            child: Text(context.tr('Create an account')),
           ),
         ],
       ),
@@ -90,7 +96,8 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_error != null) StatusBanner(_error!, tone: StatusTone.error),
+              if (_error != null)
+                StatusBanner(context.tr(_error!), tone: StatusTone.error),
               if (_unverifiedEmail != null)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -103,23 +110,26 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ),
                     ),
-                    child: const Text('Resend the verification email'),
+                    child: Text(context.tr('Resend the verification email')),
                   ),
                 ),
               TextFormField(
                 controller: _emailController,
-                validator: validateEmail,
+                validator: (value) => validator(value, validateEmail),
                 autofillHints: const [AutofillHints.email],
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Email address'),
+                decoration: InputDecoration(
+                  labelText: context.tr('Email address'),
+                ),
               ),
               const SizedBox(height: 16),
               PasswordField(
                 controller: _passwordController,
-                label: 'Password',
-                validator: validateRequiredPassword,
+                label: context.tr('Password'),
+                validator: (value) =>
+                    validator(value, validateRequiredPassword),
                 autofillHints: const [AutofillHints.password],
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
@@ -134,13 +144,13 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  child: const Text('Forgot password?'),
+                  child: Text(context.tr('Forgot password?')),
                 ),
               ),
               const SizedBox(height: 8),
               SubmitButton(
-                label: 'Sign in',
-                busyLabel: 'Signing in…',
+                label: context.tr('Sign in'),
+                busyLabel: context.tr('Signing in…'),
                 isBusy: _isSubmitting,
                 onPressed: _submit,
               ),

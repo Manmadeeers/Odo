@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../i18n/locale_controller.dart';
 import '../profile/profile_formatters.dart';
 import '../theme/odo_theme.dart';
 import '../tracking/tracking_models.dart';
@@ -144,6 +145,7 @@ class GlanceNavigator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final russian = context.appLocale == AppLocale.ru;
     final current = currentPoint == null
         ? route.first
         : LatLng(currentPoint!.latitude, currentPoint!.longitude);
@@ -212,8 +214,18 @@ class GlanceNavigator extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 mode == GlanceNavigationMode.route
-                    ? 'Follow the line · ${formatDistance(snapshot.remainingMeters)} left'
-                    : 'Choose your way · ${formatDistance(snapshot.destinationDirectMeters)} direct',
+                    ? context.tr('Follow the line · {distance} left', {
+                        'distance': formatDistance(
+                          snapshot.remainingMeters,
+                          russian: russian,
+                        ),
+                      })
+                    : context.tr('Choose your way · {distance} direct', {
+                        'distance': formatDistance(
+                          snapshot.destinationDirectMeters,
+                          russian: russian,
+                        ),
+                      }),
                 style: const TextStyle(
                   color: Color(0xFFB8C2BD),
                   fontSize: 12,
@@ -270,13 +282,13 @@ class _ModeSelector extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _ModeButton(
-            label: 'Route',
+            label: context.tr('Route'),
             icon: Icons.route_rounded,
             selected: mode == GlanceNavigationMode.route,
             onTap: () => onChanged(GlanceNavigationMode.route),
           ),
           _ModeButton(
-            label: 'Compass',
+            label: context.tr('Compass'),
             icon: Icons.explore_rounded,
             selected: mode == GlanceNavigationMode.compass,
             onTap: () => onChanged(GlanceNavigationMode.compass),
@@ -350,6 +362,7 @@ class _RouteDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final russian = context.appLocale == AppLocale.ru;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -397,7 +410,7 @@ class _RouteDial extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _cueLabel(snapshot.cue),
+                      _cueLabel(context, snapshot.cue),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -406,7 +419,7 @@ class _RouteDial extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    formatDistance(snapshot.nextCueMeters),
+                    formatDistance(snapshot.nextCueMeters, russian: russian),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 17,
@@ -441,6 +454,7 @@ class _CompassDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final russian = context.appLocale == AppLocale.ru;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -479,16 +493,19 @@ class _CompassDial extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                formatDistance(snapshot.destinationDirectMeters),
+                formatDistance(
+                  snapshot.destinationDirectMeters,
+                  russian: russian,
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              const Text(
-                'DIRECT TO DESTINATION',
-                style: TextStyle(
+              Text(
+                context.tr('DIRECT TO DESTINATION'),
+                style: const TextStyle(
                   color: Color(0xFFAAB5AF),
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
@@ -627,11 +644,11 @@ IconData _cueIcon(GlanceCue cue) => switch (cue) {
   GlanceCue.arrive => Icons.flag_rounded,
 };
 
-String _cueLabel(GlanceCue cue) => switch (cue) {
-  GlanceCue.left => 'Route bends left',
-  GlanceCue.right => 'Route bends right',
-  GlanceCue.straight => 'Continue on route',
-  GlanceCue.arrive => 'Destination ahead',
+String _cueLabel(BuildContext context, GlanceCue cue) => switch (cue) {
+  GlanceCue.left => context.tr('Route bends left'),
+  GlanceCue.right => context.tr('Route bends right'),
+  GlanceCue.straight => context.tr('Continue on route'),
+  GlanceCue.arrive => context.tr('Destination ahead'),
 };
 
 double _distanceMeters(LatLng first, LatLng second) {
