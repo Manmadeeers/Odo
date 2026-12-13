@@ -15,6 +15,7 @@ import { RoutePlannerPage } from './pages/RoutePlannerPage'
 import { SecurityPage } from './pages/SecurityPage'
 import { StatisticsPage } from './pages/StatisticsPage'
 import { SocialPage } from './pages/SocialPage'
+import { TerritoryPage } from './pages/TerritoryPage'
 import './App.css'
 
 function App() {
@@ -31,6 +32,7 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="plan" element={<RoutePlannerPage />} />
         <Route path="social" element={<SocialPage />} />
+        <Route path="territory" element={<TerritoryPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/statistics" element={<StatisticsPage />} />
         <Route path="account/security" element={<SecurityPage />} />

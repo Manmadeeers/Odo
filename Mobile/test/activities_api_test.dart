@@ -34,6 +34,7 @@ void main() {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['clientId'], clientId);
         expect(body['distanceMeters'], 5400);
+        expect(body['mode'], 'ride');
         expect(body['points'], hasLength(1));
         return http.Response(
           jsonEncode({'id': 'bfb7e85f-c009-4af6-9314-c625657ef245'}),

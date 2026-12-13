@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import {
@@ -8,6 +8,8 @@ import {
 import type { CreateActivityDto } from './dto/create-activity.dto.js';
 import { TrackedActivity } from './entities/tracked-activity.entity.js';
 import type { ActivitySummary, TrackedPoint } from './activities.types.js';
+import { TerritoriesService } from '../territories/territories.service.js';
+import { ActivityMode } from './entities/tracked-activity.entity.js';
 
 // Keep these completion thresholds aligned with the mobile finish feedback.
 const ROUTE_FINISH_RADIUS_METERS = 75;
@@ -21,6 +23,8 @@ export class ActivitiesService {
     private readonly activitiesRepository: Repository<TrackedActivity>,
     @InjectRepository(SavedRoute)
     private readonly savedRoutesRepository: Repository<SavedRoute>,
+    @Optional()
+    private readonly territoriesService?: TerritoriesService,
   ) {}
 
   async list(userId: string): Promise<ActivitySummary[]> {
@@ -46,8 +50,12 @@ export class ActivitiesService {
         existing.points,
         existing.finishedAt,
       );
-      return this.toSummary(existing);
+      const territoryCaptured =
+        (await this.territoriesService?.capture(existing)) ?? false;
+      return this.toSummary(existing, territoryCaptured);
     }
+
+    this.territoriesService?.validateCapture(input);
 
     let plannedRoute: SavedRoute | null = null;
     if (input.plannedRouteId) {
@@ -68,6 +76,7 @@ export class ActivitiesService {
         finishedAt: new Date(input.finishedAt),
         durationSeconds: input.durationSeconds,
         distanceMeters: input.distanceMeters,
+        mode: input.mode,
         points: input.points,
       }),
     );
@@ -78,7 +87,9 @@ export class ActivitiesService {
       activity.finishedAt,
       plannedRoute,
     );
-    return this.toSummary(activity);
+    const territoryCaptured =
+      (await this.territoriesService?.capture(activity)) ?? false;
+    return this.toSummary(activity, territoryCaptured);
   }
 
   private async completePlannedRoute(
@@ -157,7 +168,10 @@ export class ActivitiesService {
     );
   }
 
-  private toSummary(activity: TrackedActivity): ActivitySummary {
+  private toSummary(
+    activity: TrackedActivity,
+    territoryCaptured = false,
+  ): ActivitySummary {
     return {
       id: activity.id,
       clientId: activity.clientId,
@@ -170,6 +184,8 @@ export class ActivitiesService {
       pointCount: activity.points.length,
       createdAt: activity.createdAt,
       status: 'completed',
+      mode: activity.mode ?? ActivityMode.RIDE,
+      territoryCaptured,
     };
   }
 }

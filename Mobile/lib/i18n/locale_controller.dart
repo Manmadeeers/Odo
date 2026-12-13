@@ -281,6 +281,7 @@ const _russian = <String, String>{
   'Record a new ride or follow one of your saved routes.':
       'Запишите новую поездку или выберите сохранённый маршрут.',
   'Track ride': 'Записать поездку',
+  'Capture territory': 'Захватить территорию',
   'Planned route': 'Маршрут',
   'PLANNED RIDE': 'ЗАПЛАНИРОВАННАЯ ПОЕЗДКА',
   'Start this route': 'Начать маршрут',
@@ -299,6 +300,12 @@ const _russian = <String, String>{
   'Finish this ride?': 'Завершить поездку?',
   'The completed ride will be saved to your account.':
       'Завершённая поездка будет сохранена в аккаунте.',
+  'Your completed loop will be saved and the enclosed zone will be captured.':
+      'Замкнутая поездка будет сохранена, а территория внутри неё — захвачена.',
+  'Return to your starting point after riding at least 300 m to capture this territory.':
+      'Вернитесь в точку старта, проехав не менее 300 м, чтобы захватить территорию.',
+  'The final GPS point was outside the capture zone. Move closer to your start and try again.':
+      'Последняя GPS-точка оказалась вне зоны захвата. Вернитесь ближе к старту и повторите попытку.',
   'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.':
       'Поездка будет сохранена. Маршрут завершится только рядом с финишной точкой.',
   'Keep riding': 'Продолжить поездку',
@@ -313,12 +320,17 @@ const _russian = <String, String>{
   'The planned route is now completed.': 'Маршрут завершён.',
   'The planned route will be completed when the ride syncs.':
       'Маршрут завершится после синхронизации поездки.',
+  'Your new territory is now visible on the web map.':
+      'Новая территория уже видна на веб-карте.',
+  'The territory will appear on the web map after it syncs.':
+      'Территория появится на веб-карте после синхронизации.',
   'Discard this ride?': 'Удалить эту поездку?',
   'The recorded route and ride statistics will be lost.':
       'Записанный путь и статистика поездки будут потеряны.',
   'Keep ride': 'Оставить поездку',
   'Discard': 'Удалить',
   'RECORDING RIDE': 'ЗАПИСЬ ПОЕЗДКИ',
+  'CAPTURING TERRITORY': 'ЗАХВАТ ТЕРРИТОРИИ',
   'RIDE PAUSED': 'ПОЕЗДКА ПРИОСТАНОВЛЕНА',
   'Discard ride': 'Удалить поездку',
   'Resume': 'Продолжить',

@@ -58,6 +58,8 @@ class _RideHomeViewState extends State<RideHomeView>
   static const _maxFinishPointAccuracyMeters = 50.0;
   static const _maxFinishPointAge = Duration(minutes: 2);
   static const _routeStartRadiusMeters = 50.0;
+  static const _territoryLoopRadiusMeters = 75.0;
+  static const _territoryMinimumDistanceMeters = 300.0;
 
   final _mapController = MapController();
   late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
@@ -284,7 +286,10 @@ class _RideHomeViewState extends State<RideHomeView>
     await _store.saveActive(updated);
   }
 
-  Future<void> _startRide({SavedRoute? plannedRoute}) async {
+  Future<void> _startRide({
+    SavedRoute? plannedRoute,
+    RideMode mode = RideMode.ride,
+  }) async {
     setState(() => _isPreparing = true);
     try {
       final hasApproach = plannedRoute == null
@@ -296,6 +301,7 @@ class _RideHomeViewState extends State<RideHomeView>
         now: now,
         plannedRouteId: plannedRoute?.id,
         plannedRouteName: plannedRoute?.name,
+        mode: mode,
         approachPoints: _approachPoints
             .map(
               (point) => RoutePoint(
@@ -433,12 +439,24 @@ class _RideHomeViewState extends State<RideHomeView>
   Future<void> _finishRide() async {
     final draft = _draft;
     if (draft == null) return;
+    if (draft.mode == RideMode.territory && !_canCaptureTerritory(draft)) {
+      _showMessage(
+        context.tr(
+          'Return to your starting point after riding at least 300 m to capture this territory.',
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('Finish this ride?')),
         content: Text(
-          draft.plannedRouteId == null
+          draft.mode == RideMode.territory
+              ? context.tr(
+                  'Your completed loop will be saved and the enclosed zone will be captured.',
+                )
+              : draft.plannedRouteId == null
               ? context.tr('The completed ride will be saved to your account.')
               : context.tr(
                   'The ride will be saved. Its planned route will only be marked completed if you are near the finish point.',
@@ -464,6 +482,24 @@ class _RideHomeViewState extends State<RideHomeView>
     _clock?.cancel();
 
     final finalPoint = await _captureFinishPoint();
+    if (draft.mode == RideMode.territory &&
+        !_canCaptureTerritory(draft, finishPoint: finalPoint)) {
+      if (mounted) setState(() => _isFinishing = false);
+      try {
+        await _resumeLocationStream(addInitialPoint: false);
+      } on Object {
+        // The existing draft remains recoverable if GPS is temporarily lost.
+      }
+      _startClock();
+      if (mounted) {
+        _showMessage(
+          context.tr(
+            'The final GPS point was outside the capture zone. Move closer to your start and try again.',
+          ),
+        );
+      }
+      return;
+    }
     final finishedAt = DateTime.now();
     final reachedPlannedDestination = _reachedPlannedDestination(
       draft,
@@ -518,6 +554,7 @@ class _RideHomeViewState extends State<RideHomeView>
             Text(
               _rideSavedMessage(
                 synced: synced,
+                capturedTerritory: draft.mode == RideMode.territory,
                 followedPlannedRoute: draft.plannedRouteId != null,
                 reachedPlannedDestination: reachedPlannedDestination,
               ),
@@ -533,6 +570,45 @@ class _RideHomeViewState extends State<RideHomeView>
         ],
       ),
     );
+  }
+
+  bool _canCaptureTerritory(RideDraft draft, {TrackedPoint? finishPoint}) {
+    if (draft.points.length < 4 ||
+        draft.distanceMeters < _territoryMinimumDistanceMeters) {
+      return false;
+    }
+    final start = draft.points.first;
+    final finish = finishPoint ?? _currentPoint ?? draft.points.last;
+    return start.accuracyMeters <= _maxFinishPointAccuracyMeters &&
+        finish.accuracyMeters <= _maxFinishPointAccuracyMeters &&
+        distanceBetween(start, finish) <= _territoryLoopRadiusMeters &&
+        _territoryArea(draft.points) >= 1000;
+  }
+
+  double _territoryArea(List<TrackedPoint> points) {
+    if (points.length < 3) return 0;
+    final origin = points.first;
+    final latitudeRadians = origin.latitude * pi / 180;
+    final projected = points
+        .map(
+          (point) => (
+            x:
+                (point.longitude - origin.longitude) *
+                pi /
+                180 *
+                6371000 *
+                cos(latitudeRadians),
+            y: (point.latitude - origin.latitude) * pi / 180 * 6371000,
+          ),
+        )
+        .toList(growable: false);
+    var twiceArea = 0.0;
+    for (var index = 0; index < projected.length; index += 1) {
+      final current = projected[index];
+      final next = projected[(index + 1) % projected.length];
+      twiceArea += current.x * next.y - next.x * current.y;
+    }
+    return twiceArea.abs() / 2;
   }
 
   Future<TrackedPoint?> _captureFinishPoint() async {
@@ -575,6 +651,7 @@ class _RideHomeViewState extends State<RideHomeView>
 
   String _rideSavedMessage({
     required bool synced,
+    required bool capturedTerritory,
     required bool followedPlannedRoute,
     required bool reachedPlannedDestination,
   }) {
@@ -583,6 +660,11 @@ class _RideHomeViewState extends State<RideHomeView>
         : context.tr(
             'This ride is stored on your phone and will sync automatically.',
           );
+    if (capturedTerritory) {
+      return synced
+          ? '$syncMessage ${context.tr('Your new territory is now visible on the web map.')}'
+          : '$syncMessage ${context.tr('The territory will appear on the web map after it syncs.')}';
+    }
     if (!followedPlannedRoute) return syncMessage;
     if (!reachedPlannedDestination) {
       return '$syncMessage ${context.tr('The planned route remains planned because Odo could not confirm that you finished near its destination.')}';
@@ -909,6 +991,18 @@ class _RideHomeViewState extends State<RideHomeView>
                     ),
                   ],
                 ),
+              if (draft?.mode == RideMode.territory &&
+                  recordedPoints.length > 2)
+                PolygonLayer(
+                  polygons: [
+                    Polygon(
+                      points: recordedPoints,
+                      color: OdoColors.forest,
+                      borderColor: OdoColors.lime,
+                      borderStrokeWidth: 3,
+                    ),
+                  ],
+                ),
               if (current != null)
                 MarkerLayer(
                   markers: [
@@ -1019,6 +1113,7 @@ class _RideHomeViewState extends State<RideHomeView>
             onExpandedChanged: (expanded) =>
                 setState(() => _ridePanelExpanded = expanded),
             onStartFreeRide: () => _startRide(),
+            onStartTerritory: () => _startRide(mode: RideMode.territory),
             onChooseRoute: _showRoutePicker,
             onStartPlannedRide: _selectedRoute == null
                 ? null
@@ -1112,6 +1207,7 @@ class _RidePanel extends StatelessWidget {
     required this.expanded,
     required this.onExpandedChanged,
     required this.onStartFreeRide,
+    required this.onStartTerritory,
     required this.onChooseRoute,
     required this.onStartPlannedRide,
     required this.onClearPlannedRoute,
@@ -1127,6 +1223,7 @@ class _RidePanel extends StatelessWidget {
   final bool expanded;
   final ValueChanged<bool> onExpandedChanged;
   final VoidCallback onStartFreeRide;
+  final VoidCallback onStartTerritory;
   final VoidCallback onChooseRoute;
   final VoidCallback? onStartPlannedRide;
   final VoidCallback onClearPlannedRoute;
@@ -1224,25 +1321,41 @@ class _RidePanel extends StatelessWidget {
           context.tr('Record a new ride or follow one of your saved routes.'),
         ),
         const SizedBox(height: 14),
-        Row(
+        Column(
           children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: isBusy ? null : onStartFreeRide,
-                icon: const Icon(Icons.fiber_manual_record_rounded, size: 18),
-                label: Text(context.tr('Track ride')),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: isBusy ? null : onStartFreeRide,
+                    icon: const Icon(
+                      Icons.fiber_manual_record_rounded,
+                      size: 18,
+                    ),
+                    label: Text(context.tr('Track ride')),
+                  ),
                 ),
-                onPressed: isBusy ? null : onChooseRoute,
-                icon: const Icon(Icons.route_rounded),
-                label: Text(context.tr('Planned route')),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
+                    ),
+                    onPressed: isBusy ? null : onChooseRoute,
+                    icon: const Icon(Icons.route_rounded),
+                    label: Text(context.tr('Planned route')),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
               ),
+              onPressed: isBusy ? null : onStartTerritory,
+              icon: const Icon(Icons.hexagon_outlined),
+              label: Text(context.tr('Capture territory')),
             ),
           ],
         ),
@@ -1268,7 +1381,11 @@ class _RidePanel extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              paused ? context.tr('RIDE PAUSED') : context.tr('RECORDING RIDE'),
+              paused
+                  ? context.tr('RIDE PAUSED')
+                  : draft.mode == RideMode.territory
+                  ? context.tr('CAPTURING TERRITORY')
+                  : context.tr('RECORDING RIDE'),
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,

@@ -40,6 +40,7 @@ const en = {
   'error.userNotFound': 'User not found',
   'error.ownRole': 'Admins cannot change their own role',
   'error.ownAccount': 'Admins cannot delete their own account',
+  'error.territoryColorUsed': 'That territory color is already in use',
   'api.registrationSuccess':
     'Registration successful. Check your email to verify your account',
   'api.resetSent':
@@ -50,6 +51,7 @@ const en = {
   'nav.main': 'Main navigation',
   'nav.plan': 'Plan',
   'nav.social': 'Social',
+  'nav.territory': 'Territory',
   'nav.admin': 'Admin',
   'nav.account': 'Account',
   'nav.signOut': 'Sign out',
@@ -178,6 +180,24 @@ const en = {
   'social.points': 'Points',
   'social.download': 'Download GPX',
   'social.downloading': 'Preparing…',
+  'territory.eyebrow': 'Territory map',
+  'territory.title': 'The ground you have claimed',
+  'territory.description':
+    'See your captured loops alongside territory claimed by other Odo riders.',
+  'territory.yourColor': 'Your unique color',
+  'territory.chooseColor': 'Choose your territory color',
+  'territory.saveColor': 'Save color',
+  'territory.savingColor': 'Saving…',
+  'territory.colorSaved': 'Your territory color was updated.',
+  'territory.zonesCaptured': 'zones captured',
+  'territory.mineOnly': 'Show only my territory',
+  'territory.mobileHint':
+    'To capture a new zone, use Territory mode in the Odo mobile app and finish where you started.',
+  'territory.mapLabel': 'Captured territory map',
+  'territory.loading': 'Loading captured territory…',
+  'territory.emptyTitle': 'No territory here yet',
+  'territory.emptyDescription':
+    'Complete a closed loop in Territory mode to claim your first zone.',
   'security.eyebrow': 'Account settings',
   'security.manage': 'Manage how you sign in to {email}.',
   'security.password': 'Password',
@@ -324,6 +344,7 @@ const ru: Record<TranslationKey, string> = {
   'error.userNotFound': 'Пользователь не найден',
   'error.ownRole': 'Администратор не может изменить собственную роль',
   'error.ownAccount': 'Администратор не может удалить собственный аккаунт',
+  'error.territoryColorUsed': 'Этот цвет территории уже используется',
   'api.registrationSuccess':
     'Регистрация завершена. Проверьте почту, чтобы подтвердить аккаунт',
   'api.resetSent':
@@ -334,6 +355,7 @@ const ru: Record<TranslationKey, string> = {
   'nav.main': 'Основная навигация',
   'nav.plan': 'Маршрут',
   'nav.social': 'Сообщество',
+  'nav.territory': 'Территория',
   'nav.admin': 'Админ',
   'nav.account': 'Профиль',
   'nav.signOut': 'Выйти',
@@ -460,6 +482,24 @@ const ru: Record<TranslationKey, string> = {
   'social.points': 'Точки',
   'social.download': 'Скачать GPX',
   'social.downloading': 'Подготовка…',
+  'territory.eyebrow': 'Карта территорий',
+  'territory.title': 'Земля, которую вы захватили',
+  'territory.description':
+    'Смотрите свои замкнутые маршруты и территории других велосипедистов Odo.',
+  'territory.yourColor': 'Ваш уникальный цвет',
+  'territory.chooseColor': 'Выберите цвет территории',
+  'territory.saveColor': 'Сохранить цвет',
+  'territory.savingColor': 'Сохраняем…',
+  'territory.colorSaved': 'Цвет вашей территории обновлён.',
+  'territory.zonesCaptured': 'зон захвачено',
+  'territory.mineOnly': 'Показывать только мои территории',
+  'territory.mobileHint':
+    'Чтобы захватить новую зону, включите режим «Территория» в мобильном Odo и финишируйте в точке старта.',
+  'territory.mapLabel': 'Карта захваченных территорий',
+  'territory.loading': 'Загружаем территории…',
+  'territory.emptyTitle': 'Здесь пока нет территорий',
+  'territory.emptyDescription':
+    'Завершите замкнутый маршрут в режиме «Территория», чтобы захватить первую зону.',
   'security.eyebrow': 'Настройки аккаунта',
   'security.manage': 'Управляйте входом в аккаунт {email}.',
   'security.password': 'Пароль',

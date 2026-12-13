@@ -34,6 +34,7 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'User not found': 'error.userNotFound',
   'Admins cannot change their own role': 'error.ownRole',
   'Admins cannot delete their own account': 'error.ownAccount',
+  'That territory color is already in use': 'error.territoryColorUsed',
   'Password changed successfully': 'security.changed',
   'Passwords do not match': 'register.passwordMismatch',
   'New passwords do not match': 'security.passwordMismatch',

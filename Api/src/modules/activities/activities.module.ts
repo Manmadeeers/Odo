@@ -5,11 +5,13 @@ import { SavedRoute } from '../routing/entities/saved-route.entity.js';
 import { ActivitiesController } from './activities.controller.js';
 import { ActivitiesService } from './activities.service.js';
 import { TrackedActivity } from './entities/tracked-activity.entity.js';
+import { TerritoriesModule } from '../territories/territories.module.js';
 
 @Module({
   imports: [
     AuthModule,
     TypeOrmModule.forFeature([TrackedActivity, SavedRoute]),
+    TerritoriesModule,
   ],
   controllers: [ActivitiesController],
   providers: [ActivitiesService],

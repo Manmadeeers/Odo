@@ -12,6 +12,11 @@ import { SavedRoute } from '../../routing/entities/saved-route.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 import type { TrackedPoint } from '../activities.types.js';
 
+export enum ActivityMode {
+  RIDE = 'ride',
+  TERRITORY = 'territory',
+}
+
 @Entity({ name: 'tracked_activities' })
 @Index('uq_tracked_activities_user_client_id', ['userId', 'clientId'], {
   unique: true,
@@ -51,6 +56,14 @@ export class TrackedActivity {
 
   @Column({ name: 'distance_meters', type: 'integer' })
   distanceMeters!: number;
+
+  @Column({
+    type: 'enum',
+    enum: ActivityMode,
+    enumName: 'tracked_activities_mode_enum',
+    default: ActivityMode.RIDE,
+  })
+  mode!: ActivityMode;
 
   @Column({ type: 'jsonb' })
   points!: TrackedPoint[];
