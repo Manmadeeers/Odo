@@ -324,6 +324,8 @@ const _russian = <String, String>{
   'Resume': 'Продолжить',
   'Pause': 'Пауза',
   'Finish': 'Финиш',
+  'Expand ride controls': 'Развернуть управление поездкой',
+  'Collapse ride controls': 'Свернуть управление поездкой',
   'Center on my location': 'Показать моё местоположение',
   'Map view': 'Карта',
   'Glance view': 'Навигация',

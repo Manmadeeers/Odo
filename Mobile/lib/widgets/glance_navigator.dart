@@ -123,6 +123,8 @@ class GlanceNavigationSnapshot {
 
   double get compassAngleRadians =>
       _signedAngle(destinationBearingDegrees - headingDegrees) * math.pi / 180;
+
+  double get headingAngleRadians => headingDegrees * math.pi / 180;
 }
 
 class GlanceNavigator extends StatelessWidget {
@@ -133,7 +135,8 @@ class GlanceNavigator extends StatelessWidget {
     required this.recordedPoints,
     required this.routeName,
     required this.mode,
-    required this.onModeChanged,
+    this.headingDegrees,
+    this.bottomInset = 88,
   });
 
   final List<LatLng> route;
@@ -141,7 +144,8 @@ class GlanceNavigator extends StatelessWidget {
   final List<TrackedPoint> recordedPoints;
   final String routeName;
   final GlanceNavigationMode mode;
-  final ValueChanged<GlanceNavigationMode> onModeChanged;
+  final double? headingDegrees;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -160,12 +164,26 @@ class GlanceNavigator extends StatelessWidget {
       color: const Color(0xFF050807),
       child: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 54, 18, 205),
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.fromLTRB(10, 64, 10, bottomInset),
           child: Column(
             children: [
-              _ModeSelector(mode: mode, onChanged: onModeChanged),
-              const SizedBox(height: 12),
+              if (mode == GlanceNavigationMode.route) ...[
+                Text(
+                  routeName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -175,6 +193,7 @@ class GlanceNavigator extends StatelessWidget {
                     );
                     return Center(
                       child: SizedBox.square(
+                        key: const Key('glance-navigation-dial'),
                         dimension: diameter,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -198,7 +217,6 @@ class GlanceNavigator extends StatelessWidget {
                                     route: route,
                                     current: current,
                                     snapshot: snapshot,
-                                    routeName: routeName,
                                   )
                                 : _CompassDial(
                                     snapshot: snapshot,
@@ -211,27 +229,23 @@ class GlanceNavigator extends StatelessWidget {
                   },
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                mode == GlanceNavigationMode.route
-                    ? context.tr('Follow the line · {distance} left', {
-                        'distance': formatDistance(
-                          snapshot.remainingMeters,
-                          russian: russian,
-                        ),
-                      })
-                    : context.tr('Choose your way · {distance} direct', {
-                        'distance': formatDistance(
-                          snapshot.destinationDirectMeters,
-                          russian: russian,
-                        ),
-                      }),
-                style: const TextStyle(
-                  color: Color(0xFFB8C2BD),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(height: 16),
+              if (mode == GlanceNavigationMode.route)
+                _RouteGuidancePanel(snapshot: snapshot)
+              else
+                Text(
+                  context.tr('Choose your way · {distance} direct', {
+                    'distance': formatDistance(
+                      snapshot.destinationDirectMeters,
+                      russian: russian,
+                    ),
+                  }),
+                  style: const TextStyle(
+                    color: Color(0xFFB8C2BD),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -240,6 +254,9 @@ class GlanceNavigator extends StatelessWidget {
   }
 
   double? _resolvedHeading(LatLng current) {
+    if (headingDegrees != null && headingDegrees!.isFinite) {
+      return headingDegrees;
+    }
     final sensorHeading = currentPoint?.headingDegrees;
     if (sensorHeading != null && sensorHeading >= 0) return sensorHeading;
     if (recordedPoints.length >= 2) {
@@ -263,106 +280,19 @@ class GlanceNavigator extends StatelessWidget {
   }
 }
 
-class _ModeSelector extends StatelessWidget {
-  const _ModeSelector({required this.mode, required this.onChanged});
-
-  final GlanceNavigationMode mode;
-  final ValueChanged<GlanceNavigationMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF171D1A),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: const Color(0xFF323B36)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ModeButton(
-            label: context.tr('Route'),
-            icon: Icons.route_rounded,
-            selected: mode == GlanceNavigationMode.route,
-            onTap: () => onChanged(GlanceNavigationMode.route),
-          ),
-          _ModeButton(
-            label: context.tr('Compass'),
-            icon: Icons.explore_rounded,
-            selected: mode == GlanceNavigationMode.compass,
-            onTap: () => onChanged(GlanceNavigationMode.compass),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(99),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? OdoColors.lime : Colors.transparent,
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 17,
-              color: selected ? OdoColors.forestDeep : Colors.white70,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? OdoColors.forestDeep : Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _RouteDial extends StatelessWidget {
   const _RouteDial({
     required this.route,
     required this.current,
     required this.snapshot,
-    required this.routeName,
   });
 
   final List<LatLng> route;
   final LatLng current;
   final GlanceNavigationSnapshot snapshot;
-  final String routeName;
 
   @override
   Widget build(BuildContext context) {
-    final russian = context.appLocale == AppLocale.ru;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -371,77 +301,106 @@ class _RouteDial extends StatelessWidget {
             route: route,
             current: current,
             closestIndex: snapshot.closestIndex,
-            headingDegrees: snapshot.headingDegrees,
           ),
         ),
-        const Center(
-          child: Icon(
-            Icons.navigation_rounded,
-            color: OdoColors.lime,
-            size: 42,
-            shadows: [Shadow(color: Colors.black, blurRadius: 10)],
-          ),
-        ),
-        Positioned(
-          top: 26,
-          left: 44,
-          right: 44,
-          child: Text(
-            routeName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
+        Center(
+          child: Transform.rotate(
+            key: const Key('route-heading-arrow'),
+            angle: snapshot.headingAngleRadians,
+            child: const Icon(
+              Icons.navigation_rounded,
+              color: OdoColors.lime,
+              size: 48,
+              shadows: [Shadow(color: Colors.black, blurRadius: 10)],
             ),
           ),
         ),
-        Positioned(
-          left: 32,
-          right: 32,
-          bottom: 25,
-          child: Column(
+      ],
+    );
+  }
+}
+
+class _RouteGuidancePanel extends StatelessWidget {
+  const _RouteGuidancePanel({required this.snapshot});
+
+  final GlanceNavigationSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final russian = context.appLocale == AppLocale.ru;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111614),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF35413B)),
+      ),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(_cueIcon(snapshot.cue), color: Colors.white, size: 27),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: OdoColors.lime,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _cueIcon(snapshot.cue),
+                  color: OdoColors.forestDeep,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       _cueLabel(context, snapshot.cue),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFFB8C2BD),
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  Text(
-                    formatDistance(snapshot.nextCueMeters, russian: russian),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                    const SizedBox(height: 3),
+                    Text(
+                      formatDistance(snapshot.nextCueMeters, russian: russian),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        height: 1,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 9),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  minHeight: 5,
-                  value: snapshot.progress,
-                  backgroundColor: Colors.white24,
-                  valueColor: const AlwaysStoppedAnimation(OdoColors.lime),
+              Text(
+                formatDistance(snapshot.remainingMeters, russian: russian),
+                style: const TextStyle(
+                  color: Color(0xFFB8C2BD),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 13),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              minHeight: 5,
+              value: snapshot.progress,
+              backgroundColor: Colors.white24,
+              valueColor: const AlwaysStoppedAnimation(OdoColors.lime),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -525,19 +484,16 @@ class _RouteDialPainter extends CustomPainter {
     required this.route,
     required this.current,
     required this.closestIndex,
-    required this.headingDegrees,
   });
 
   final List<LatLng> route;
   final LatLng current;
   final int closestIndex;
-  final double headingDegrees;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final scale = size.shortestSide * 0.38 / 260;
-    final headingRadians = -headingDegrees * math.pi / 180;
     final path = Path();
     var hasPoint = false;
 
@@ -546,7 +502,7 @@ class _RouteDialPainter extends CustomPainter {
       index < route.length;
       index += 1
     ) {
-      final offset = _project(route[index], current, scale, headingRadians);
+      final offset = _project(route[index], current, scale);
       final point = center + offset;
       if (!hasPoint) {
         path.moveTo(point.dx, point.dy);
@@ -588,24 +544,20 @@ class _RouteDialPainter extends CustomPainter {
     );
   }
 
-  Offset _project(LatLng point, LatLng origin, double scale, double rotation) {
+  Offset _project(LatLng point, LatLng origin, double scale) {
     final meanLatitude = (point.latitude + origin.latitude) / 2 * math.pi / 180;
     final east =
         (point.longitude - origin.longitude) * 111320 * math.cos(meanLatitude);
     final north = (point.latitude - origin.latitude) * 110540;
     final rawX = east;
     final rawY = -north;
-    return Offset(
-      (rawX * math.cos(rotation) - rawY * math.sin(rotation)) * scale,
-      (rawX * math.sin(rotation) + rawY * math.cos(rotation)) * scale,
-    );
+    return Offset(rawX * scale, rawY * scale);
   }
 
   @override
   bool shouldRepaint(_RouteDialPainter oldDelegate) {
     return oldDelegate.current != current ||
         oldDelegate.closestIndex != closestIndex ||
-        oldDelegate.headingDegrees != headingDegrees ||
         oldDelegate.route != route;
   }
 }

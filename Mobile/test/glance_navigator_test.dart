@@ -41,6 +41,18 @@ void main() {
     expect(snapshot.compassAngleRadians, closeTo(math.pi / 2, 0.01));
   });
 
+  test('route heading angle follows the phone heading on a north-up map', () {
+    const route = [LatLng(0, 0), LatLng(0.01, 0)];
+
+    final snapshot = GlanceNavigationSnapshot.calculate(
+      route: route,
+      current: route.first,
+      headingDegrees: 90,
+    );
+
+    expect(snapshot.headingAngleRadians, closeTo(math.pi / 2, 0.01));
+  });
+
   testWidgets('route and compass displays fit a phone-sized viewport', (
     tester,
   ) async {
@@ -74,7 +86,6 @@ void main() {
                 recordedPoints: const [],
                 routeName: 'River loop',
                 mode: mode,
-                onModeChanged: (_) {},
               ),
             ),
           ),
@@ -84,6 +95,11 @@ void main() {
 
     await pumpMode(GlanceNavigationMode.route);
     expect(find.text('River loop'), findsOneWidget);
+    expect(find.byKey(const Key('route-heading-arrow')), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('glance-navigation-dial'))).width,
+      greaterThanOrEqualTo(375),
+    );
     expect(tester.takeException(), isNull);
 
     await pumpMode(GlanceNavigationMode.compass);
