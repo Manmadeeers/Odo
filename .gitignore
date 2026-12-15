@@ -61,3 +61,4 @@ Mobile/ios/.symlinks/
 Mobile/ios/Flutter/.last_build_id
 *.symbols
 *.map.json
+*.apk
