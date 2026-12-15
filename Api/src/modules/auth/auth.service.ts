@@ -3,7 +3,6 @@ import { PasswordHasher } from '@nestjs/authentication';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -25,18 +24,15 @@ import { MailService } from '../mail/mail.service.js';
 import type {
   AuthenticationResult,
   ChangePasswordResult,
-  EmailConfirmationResult,
   ForgotPasswordResult,
   LogoutResult,
   RegistrationResult,
   RefreshTokenResult,
-  ResendVerificationEmailResult,
   ResetPasswordResult,
 } from './auth.types.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import { AuthSession } from './entities/auth-session.entity.js';
-import { EmailVerificationToken } from './entities/email-verification-token.entity.js';
 import { PasswordResetToken } from './entities/password-reset-token.entity.js';
 
 @Injectable()
@@ -44,8 +40,6 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly accessTokenTtlSeconds: number;
   private readonly refreshTokenTtlMilliseconds: number;
-  private readonly emailVerificationTtlMilliseconds: number;
-  private readonly emailVerificationUrl: string;
   private readonly passwordResetTtlMilliseconds: number;
   private readonly passwordResetUrl: string;
 
@@ -68,14 +62,6 @@ export class AuthService {
       60 *
       60 *
       1000;
-    this.emailVerificationTtlMilliseconds =
-      configService.getOrThrow<number>('EMAIL_VERIFICATION_TTL_HOURS') *
-      60 *
-      60 *
-      1000;
-    this.emailVerificationUrl = configService.getOrThrow<string>(
-      'EMAIL_VERIFICATION_URL',
-    );
     this.passwordResetTtlMilliseconds =
       configService.getOrThrow<number>('PASSWORD_RESET_TTL_MINUTES') *
       60 *
@@ -88,32 +74,15 @@ export class AuthService {
     const passwordHash = await this.passwordHasher.hash(input.password);
 
     try {
-      const { user, verificationToken } = await this.dataSource.transaction(
-        async (manager) => {
-          const user = await this.usersService.create(
-            input.email,
-            passwordHash,
-            manager,
-          );
-          const verificationToken = await this.replaceEmailVerificationToken(
-            user.id,
-            manager,
-          );
-          return { user, verificationToken };
-        },
-      );
-
-      await this.sendVerificationEmail(user.email, verificationToken);
+      const user = await this.usersService.create(input.email, passwordHash);
 
       return {
         user: {
           id: user.id,
           email: user.email,
-          emailVerified: false,
           role: user.role,
         },
-        message:
-          'Registration successful. Check your email to verify your account',
+        message: 'Registration successful. You can now sign in',
       };
     } catch (error: unknown) {
       if (this.isUniqueViolation(error)) {
@@ -123,45 +92,6 @@ export class AuthService {
       }
       throw error;
     }
-  }
-
-  async confirmEmail(token: string): Promise<EmailConfirmationResult> {
-    const tokenHash = this.hashToken(token);
-
-    await this.dataSource.transaction(async (manager) => {
-      const verification = await manager
-        .getRepository(EmailVerificationToken)
-        .createQueryBuilder('verification')
-        .setLock('pessimistic_write')
-        .where('verification.tokenHash = :tokenHash', { tokenHash })
-        .getOne();
-
-      if (!verification) {
-        throw new BadRequestException(
-          'Invalid or expired email verification token',
-        );
-      }
-
-      if (verification.consumedAt) {
-        return;
-      }
-
-      if (verification.expiresAt.getTime() <= Date.now()) {
-        throw new BadRequestException(
-          'Invalid or expired email verification token',
-        );
-      }
-
-      const confirmedAt = new Date();
-      await manager
-        .getRepository(User)
-        .update({ id: verification.userId }, { emailVerifiedAt: confirmedAt });
-      await manager
-        .getRepository(EmailVerificationToken)
-        .update({ id: verification.id }, { consumedAt: confirmedAt });
-    });
-
-    return { message: 'Email confirmed' };
   }
 
   async login(input: LoginDto): Promise<AuthenticationResult> {
@@ -175,10 +105,6 @@ export class AuthService {
 
     if (!user || !passwordMatches) {
       throw new UnauthorizedException('Invalid email or password');
-    }
-
-    if (!user.emailVerifiedAt) {
-      throw new ForbiddenException('Email address is not verified');
     }
 
     if (this.passwordHasher.needsRehash(user.passwordHash)) {
@@ -211,10 +137,6 @@ export class AuthService {
         session.expiresAt.getTime() <= Date.now()
       ) {
         throw new UnauthorizedException('Invalid or expired refresh token');
-      }
-
-      if (!session.user.emailVerifiedAt) {
-        throw new ForbiddenException('Email address is not verified');
       }
 
       const rotatedRefreshToken = randomBytes(32).toString('base64url');
@@ -282,42 +204,6 @@ export class AuthService {
     });
 
     return { message: 'Password changed successfully' };
-  }
-
-  async resendVerificationEmail(
-    email: string,
-  ): Promise<ResendVerificationEmailResult> {
-    const response: ResendVerificationEmailResult = {
-      message:
-        'If an unverified account exists for that email, a verification link has been sent',
-    };
-    const user = await this.usersService.findByEmail(email);
-
-    if (!user || user.emailVerifiedAt) {
-      return response;
-    }
-
-    const token = await this.dataSource.transaction(async (manager) => {
-      await manager
-        .getRepository(User)
-        .createQueryBuilder('user')
-        .setLock('pessimistic_write')
-        .where('user.id = :userId', { userId: user.id })
-        .getOneOrFail();
-
-      return this.replaceEmailVerificationToken(user.id, manager);
-    });
-
-    try {
-      await this.sendVerificationEmail(user.email, token);
-    } catch (error: unknown) {
-      this.logger.error(
-        'Failed to resend an email verification message',
-        error instanceof Error ? error.stack : undefined,
-      );
-    }
-
-    return response;
   }
 
   async forgotPassword(email: string): Promise<ForgotPasswordResult> {
@@ -436,7 +322,6 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
-        emailVerified: user.emailVerifiedAt !== null,
         role: user.role,
       },
       accessToken,
@@ -444,44 +329,6 @@ export class AuthService {
       tokenType: 'Bearer',
       expiresIn: this.accessTokenTtlSeconds,
     };
-  }
-
-  private async replaceEmailVerificationToken(
-    userId: string,
-    manager: EntityManager,
-  ): Promise<string> {
-    const token = randomBytes(32).toString('base64url');
-    const repository = manager.getRepository(EmailVerificationToken);
-
-    await repository.delete({ userId });
-
-    await repository.save(
-      repository.create({
-        userId,
-        tokenHash: this.hashToken(token),
-        expiresAt: new Date(Date.now() + this.emailVerificationTtlMilliseconds),
-        consumedAt: null,
-      }),
-    );
-
-    return token;
-  }
-
-  private async sendVerificationEmail(
-    email: string,
-    token: string,
-  ): Promise<void> {
-    const verificationUrl = new URL(this.emailVerificationUrl);
-    verificationUrl.searchParams.set('token', token);
-    const url = verificationUrl.toString();
-    const htmlUrl = url.replaceAll('&', '&amp;');
-
-    await this.mailService.send({
-      to: email,
-      subject: 'Verify your Odo email address',
-      text: `Verify your Odo email address by opening this link: ${url}`,
-      html: `<p>Welcome to Odo.</p><p><a href="${htmlUrl}">Verify your email address</a></p>`,
-    });
   }
 
   private async sendPasswordResetEmail(

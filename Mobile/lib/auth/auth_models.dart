@@ -2,20 +2,17 @@ class AuthenticatedUser {
   const AuthenticatedUser({
     required this.id,
     required this.email,
-    required this.emailVerified,
   });
 
   factory AuthenticatedUser.fromJson(Map<String, dynamic> json) {
     return AuthenticatedUser(
       id: json['id'] as String,
       email: json['email'] as String,
-      emailVerified: json['emailVerified'] as bool,
     );
   }
 
   final String id;
   final String email;
-  final bool emailVerified;
 }
 
 class AuthSession {

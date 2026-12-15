@@ -14,7 +14,6 @@ export class CurrentUserController {
     return {
       id: user.id,
       email: user.email,
-      emailVerified: user.emailVerified,
       role: user.role,
     };
   }

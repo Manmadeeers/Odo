@@ -35,9 +35,6 @@ export class User {
   })
   passwordHash!: string;
 
-  @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
-  emailVerifiedAt!: Date | null;
-
   @Column({
     type: 'enum',
     enum: UserRole,

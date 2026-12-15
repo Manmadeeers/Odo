@@ -41,18 +41,6 @@ class AuthApi {
     return json['message'] as String;
   }
 
-  Future<String> confirmEmail(String token) async {
-    final json = await _post('/auth/confirm-email', {'token': token});
-    return json['message'] as String;
-  }
-
-  Future<String> resendVerificationEmail(String email) async {
-    final json = await _post('/auth/resend-verification-email', {
-      'email': email,
-    });
-    return json['message'] as String;
-  }
-
   Future<String> forgotPassword(String email) async {
     final json = await _post('/auth/forgot-password', {'email': email});
     return json['message'] as String;

@@ -4,7 +4,6 @@ import { apiRequest } from './http'
 export interface ManagedUser {
   id: string
   email: string
-  emailVerified: boolean
   role: UserRole
   createdAt: string
   updatedAt: string

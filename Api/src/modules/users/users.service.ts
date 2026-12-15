@@ -25,7 +25,6 @@ export class UsersService {
       repository.create({
         email,
         passwordHash,
-        emailVerifiedAt: null,
         role: UserRole.USER,
       }),
     );
@@ -89,7 +88,6 @@ export class UsersService {
     return {
       id: user.id,
       email: user.email,
-      emailVerified: user.emailVerifiedAt !== null,
       role: user.role,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,

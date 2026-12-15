@@ -5,7 +5,6 @@ export type UserRole = 'admin' | 'user'
 export interface AuthenticatedUser {
   id: string
   email: string
-  emailVerified: boolean
   role: UserRole
 }
 
@@ -50,14 +49,6 @@ export const authApi = {
 
   logout(accessToken: string) {
     return post<MessageResponse>('/auth/logout', undefined, accessToken)
-  },
-
-  confirmEmail(token: string) {
-    return post<MessageResponse>('/auth/confirm-email', { token })
-  },
-
-  resendVerificationEmail(email: string) {
-    return post<MessageResponse>('/auth/resend-verification-email', { email })
   },
 
   forgotPassword(email: string) {

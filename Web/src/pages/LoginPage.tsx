@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { ApiError } from '../api/http'
 import { useAuth } from '../auth/useAuth'
 import { AuthLayout } from '../components/auth/AuthLayout'
 import { FormField } from '../components/ui/FormField'
@@ -23,13 +22,11 @@ export function LoginPage() {
   const location = useLocation()
   const state = location.state as LoginLocationState | null
   const [error, setError] = useState<string | null>(null)
-  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
-    setUnverifiedEmail(null)
     setIsSubmitting(true)
 
     const formData = new FormData(event.currentTarget)
@@ -41,12 +38,6 @@ export function LoginPage() {
         replace: true,
       })
     } catch (submissionError: unknown) {
-      if (
-        submissionError instanceof ApiError &&
-        submissionError.status === 403
-      ) {
-        setUnverifiedEmail(email)
-      }
       setError(localizeMessage(getErrorMessage(submissionError)))
     } finally {
       setIsSubmitting(false)
@@ -68,12 +59,6 @@ export function LoginPage() {
         <FormStatus tone="success">{localizeMessage(state.message)}</FormStatus>
       )}
       {error && <FormStatus tone="error">{error}</FormStatus>}
-      {unverifiedEmail && (
-        <Link to="/check-email" state={{ email: unverifiedEmail }}>
-          {t('login.resend')}
-        </Link>
-      )}
-
       <form className="auth-form" onSubmit={handleSubmit}>
         <FormField
           label={t('common.email')}

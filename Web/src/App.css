@@ -1543,24 +1543,6 @@
   place-items: center;
 }
 
-.status-badge {
-  display: inline-flex;
-  border-radius: 999px;
-  padding: 0.4rem 0.65rem;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
-.status-badge.verified {
-  color: var(--success);
-  background: var(--success-bg);
-}
-
-.status-badge.unverified {
-  color: var(--info);
-  background: var(--info-bg);
-}
-
 .role-select {
   min-width: 6.5rem;
   min-height: 2.35rem;

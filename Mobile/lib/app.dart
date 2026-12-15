@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'auth/auth_controller.dart';
 import 'i18n/locale_controller.dart';
 import 'screens/account_page.dart';
-import 'screens/confirm_email_page.dart';
 import 'screens/login_page.dart';
 import 'screens/reset_password_page.dart';
 import 'screens/splash_page.dart';
@@ -74,16 +73,7 @@ class _OdoAppState extends State<OdoApp> {
         : (uri.pathSegments.isEmpty ? '' : uri.pathSegments.first);
     final token = uri.queryParameters['token'];
 
-    if (route == 'confirm-email') {
-      navigator.push(
-        MaterialPageRoute(
-          builder: (_) => ConfirmEmailPage(
-            authController: widget.authController,
-            token: token,
-          ),
-        ),
-      );
-    } else if (route == 'reset-password') {
+    if (route == 'reset-password') {
       navigator.push(
         MaterialPageRoute(
           builder: (_) => ResetPasswordPage(
