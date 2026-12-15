@@ -4,8 +4,6 @@ import { ProtectedRoute } from './auth/ProtectedRoute'
 import { RootRedirect } from './auth/RootRedirect'
 import { AccountPage } from './pages/AccountPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
-import { CheckEmailPage } from './pages/CheckEmailPage'
-import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -24,8 +22,6 @@ function App() {
       <Route index element={<RootRedirect />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="register" element={<RegisterPage />} />
-      <Route path="check-email" element={<CheckEmailPage />} />
-      <Route path="confirm-email" element={<ConfirmEmailPage />} />
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="reset-password" element={<ResetPasswordPage />} />
 

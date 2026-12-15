@@ -29,14 +29,6 @@ export const environmentSchema = z
     MAIL_USER: z.string().min(1).optional(),
     MAIL_PASSWORD: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(1).default('Odo <noreply@odo.local>'),
-    EMAIL_VERIFICATION_URL: z
-      .url()
-      .default('http://localhost:5173/confirm-email'),
-    EMAIL_VERIFICATION_TTL_HOURS: z.coerce
-      .number()
-      .int()
-      .positive()
-      .default(24),
     PASSWORD_RESET_URL: z.url().default('http://localhost:5173/reset-password'),
     PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
     AUTH_CLEANUP_INTERVAL_MINUTES: z.coerce

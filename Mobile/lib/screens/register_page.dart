@@ -6,7 +6,6 @@ import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
-import 'check_email_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, required this.authController});
@@ -52,15 +51,7 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       if (!mounted) return;
       TextInput.finishAutofillContext();
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => CheckEmailPage(
-            authController: widget.authController,
-            initialEmail: _emailController.text.trim(),
-            initialMessage: result.message,
-          ),
-        ),
-      );
+      Navigator.of(context).pop(result);
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));
     } finally {

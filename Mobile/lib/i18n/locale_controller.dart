@@ -120,7 +120,6 @@ const _russian = <String, String>{
       'Продолжайте с того места, где закончилась последняя поездка.',
   'New to Odo?': 'Впервые в Odo?',
   'Create an account': 'Создать аккаунт',
-  'Resend the verification email': 'Отправить письмо подтверждения повторно',
   'Forgot password?': 'Забыли пароль?',
   'Sign in': 'Войти',
   'Signing in…': 'Выполняется вход…',
@@ -144,22 +143,6 @@ const _russian = <String, String>{
       'Новый пароль завершит все остальные активные сеансы.',
   'Update password': 'Обновить пароль',
   'Updating password…': 'Обновляем пароль…',
-  'One more step': 'Ещё один шаг',
-  'Check your email': 'Проверьте почту',
-  'Open the verification link we sent you, then return to sign in.':
-      'Откройте отправленную ссылку подтверждения и вернитесь ко входу.',
-  'Sending…': 'Отправляем…',
-  'Email verification': 'Подтверждение почты',
-  'You are verified': 'Почта подтверждена',
-  'This link did not work': 'Ссылка не сработала',
-  'Confirming your email': 'Подтверждаем почту',
-  'Confirming your email address…': 'Подтверждаем адрес почты…',
-  'A verified email keeps your account secure and recoverable.':
-      'Подтверждённая почта защищает аккаунт и помогает его восстановить.',
-  'Continue to sign in': 'Перейти ко входу',
-  'Request another verification email': 'Запросить новое письмо подтверждения',
-  'This verification link is missing its token.':
-      'В ссылке подтверждения отсутствует токен.',
   'This password reset link is missing its token.':
       'В ссылке сброса пароля отсутствует токен.',
   'Passwords do not match': 'Пароли не совпадают',
@@ -174,7 +157,6 @@ const _russian = <String, String>{
   'Use at least 12 characters': 'Используйте не менее 12 символов',
   'Use no more than 128 characters': 'Используйте не более 128 символов',
   'Invalid email or password': 'Неверная почта или пароль',
-  'Email address is not verified': 'Адрес электронной почты не подтверждён',
   'Current password is incorrect': 'Текущий пароль неверен',
   'Your session has expired': 'Срок действия сеанса истёк',
   'Unable to reach Odo. Check your connection and try again.':
@@ -207,13 +189,10 @@ const _russian = <String, String>{
   'The ride is saved and waiting to sync.':
       'Поездка сохранена и ожидает синхронизации.',
   'The ride could not be synced.': 'Не удалось синхронизировать поездку.',
-  'Registration successful. Check your email to verify your account':
-      'Регистрация завершена. Проверьте почту, чтобы подтвердить аккаунт',
+  'Registration successful. You can now sign in':
+      'Регистрация завершена. Теперь вы можете войти',
   'If an account exists for that email, a password reset link has been sent':
       'Если аккаунт с такой почтой существует, ссылка для сброса отправлена',
-  'If an unverified account exists for that email, a verification link has been sent':
-      'Если неподтверждённый аккаунт существует, ссылка отправлена',
-  'Email confirmed': 'Почта подтверждена',
   'Password reset successfully': 'Пароль успешно сброшен',
   'YOUR PROFILE': 'ВАШ ПРОФИЛЬ',
   'Ready for the next ride?': 'Готовы к следующей поездке?',

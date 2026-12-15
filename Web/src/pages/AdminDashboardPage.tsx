@@ -48,7 +48,6 @@ export function AdminDashboardPage() {
     () => ({
       users: users.length,
       admins: users.filter((user) => user.role === 'admin').length,
-      unverified: users.filter((user) => !user.emailVerified).length,
     }),
     [users],
   )
@@ -144,10 +143,6 @@ export function AdminDashboardPage() {
             <span>{t('admin.admins')}</span>
             <strong>{isLoading ? '—' : totals.admins}</strong>
           </article>
-          <article className="stat-card">
-            <span>{t('admin.awaitingVerification')}</span>
-            <strong>{isLoading ? '—' : totals.unverified}</strong>
-          </article>
         </section>
 
         <section className="users-panel" aria-labelledby="users-heading">
@@ -201,7 +196,6 @@ export function AdminDashboardPage() {
                 <thead>
                   <tr>
                     <th scope="col">{t('admin.user')}</th>
-                    <th scope="col">{t('admin.status')}</th>
                     <th scope="col">{t('admin.joined')}</th>
                     <th scope="col">{t('admin.role')}</th>
                     <th scope="col">
@@ -226,17 +220,6 @@ export function AdminDashboardPage() {
                               {isCurrentUser && <small>{t('admin.you')}</small>}
                             </span>
                           </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`status-badge ${
-                              user.emailVerified ? 'verified' : 'unverified'
-                            }`}
-                          >
-                            {user.emailVerified
-                              ? t('admin.verified')
-                              : t('admin.unverified')}
-                          </span>
                         </td>
                         <td>
                           {dateFormatter.format(new Date(user.createdAt))}

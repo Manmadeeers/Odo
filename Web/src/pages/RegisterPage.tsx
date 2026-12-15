@@ -31,7 +31,7 @@ export function RegisterPage() {
     setIsSubmitting(true)
     try {
       const response = await authApi.register(email, password)
-      navigate('/check-email', {
+      navigate('/login', {
         replace: true,
         state: { email, message: response.message },
       })

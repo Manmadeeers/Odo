@@ -3,7 +3,6 @@ import type { UserRole } from '../users/entities/user.entity.js';
 export interface AuthenticatedUser {
   id: string;
   email: string;
-  emailVerified: boolean;
   role: UserRole;
 }
 
@@ -17,11 +16,7 @@ export interface AuthenticationResult {
 
 export interface RegistrationResult {
   user: AuthenticatedUser;
-  message: 'Registration successful. Check your email to verify your account';
-}
-
-export interface EmailConfirmationResult {
-  message: 'Email confirmed';
+  message: 'Registration successful. You can now sign in';
 }
 
 export interface ForgotPasswordResult {
@@ -40,10 +35,6 @@ export interface LogoutResult {
 
 export interface ChangePasswordResult {
   message: 'Password changed successfully';
-}
-
-export interface ResendVerificationEmailResult {
-  message: 'If an unverified account exists for that email, a verification link has been sent';
 }
 
 export interface AuthenticatedRequestUser extends AuthenticatedUser {

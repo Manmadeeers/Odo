@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../api/api_exception.dart';
 import '../auth/auth_controller.dart';
+import '../auth/auth_models.dart';
 import '../i18n/locale_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/validators.dart';
-import 'check_email_page.dart';
 import 'forgot_password_page.dart';
 import 'register_page.dart';
 
@@ -26,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   bool _isSubmitting = false;
   String? _error;
-  String? _unverifiedEmail;
+  String? _status;
 
   @override
   void dispose() {
@@ -41,7 +40,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _isSubmitting = true;
       _error = null;
-      _unverifiedEmail = null;
+      _status = null;
     });
 
     try {
@@ -52,12 +51,7 @@ class _LoginPageState extends State<LoginPage> {
       TextInput.finishAutofillContext();
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = errorMessage(error);
-        if (error is ApiException && error.statusCode == 403) {
-          _unverifiedEmail = _emailController.text.trim();
-        }
-      });
+      setState(() => _error = errorMessage(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -80,12 +74,22 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           Text(context.tr('New to Odo?')),
           TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    RegisterPage(authController: widget.authController),
-              ),
-            ),
+            onPressed: () async {
+              final result = await Navigator.of(context)
+                  .push<RegistrationResult>(
+                    MaterialPageRoute(
+                      builder: (_) => RegisterPage(
+                        authController: widget.authController,
+                      ),
+                    ),
+                  );
+              if (!mounted || result == null) return;
+              setState(() {
+                _emailController.text = result.user.email;
+                _status = result.message;
+                _error = null;
+              });
+            },
             child: Text(context.tr('Create an account')),
           ),
         ],
@@ -98,21 +102,8 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               if (_error != null)
                 StatusBanner(context.tr(_error!), tone: StatusTone.error),
-              if (_unverifiedEmail != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => CheckEmailPage(
-                          authController: widget.authController,
-                          initialEmail: _unverifiedEmail,
-                        ),
-                      ),
-                    ),
-                    child: Text(context.tr('Resend the verification email')),
-                  ),
-                ),
+              if (_status != null)
+                StatusBanner(context.tr(_status!), tone: StatusTone.success),
               TextFormField(
                 controller: _emailController,
                 validator: (value) => validator(value, validateEmail),

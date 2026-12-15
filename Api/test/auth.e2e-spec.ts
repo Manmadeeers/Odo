@@ -8,7 +8,6 @@ import {
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { AuthSession } from '../src/modules/auth/entities/auth-session.entity.js';
-import { EmailVerificationToken } from '../src/modules/auth/entities/email-verification-token.entity.js';
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { User, UserRole } from '../src/modules/users/entities/user.entity.js';
@@ -17,7 +16,6 @@ interface AuthResponse {
   user: {
     id: string;
     email: string;
-    emailVerified: boolean;
     role: UserRole;
   };
   accessToken: string;
@@ -88,27 +86,15 @@ describe('Authentication endpoints (e2e)', () => {
     expect(registrationResponse.statusCode).toBe(201);
     expect(registration.user).toMatchObject({
       email,
-      emailVerified: false,
       role: UserRole.USER,
     });
     expect(registration.user).not.toHaveProperty('passwordHash');
     expect(registration).not.toHaveProperty('accessToken');
     expect(registration).not.toHaveProperty('refreshToken');
     expect(registration.message).toBe(
-      'Registration successful. Check your email to verify your account',
+      'Registration successful. You can now sign in',
     );
-
-    expect(sendMail).toHaveBeenCalledOnce();
-    const sentMail = sendMail.mock.calls[0]?.[0] as
-      { to: string; text: string } | undefined;
-    expect(sentMail?.to).toBe(email);
-    const verificationUrl = sentMail?.text.match(/https?:\/\/\S+$/)?.[0];
-    expect(verificationUrl).toBeDefined();
-    const verificationToken = new URL(verificationUrl!).searchParams.get(
-      'token',
-    );
-    expect(verificationToken).toBeTypeOf('string');
-    let activeVerificationToken = verificationToken!;
+    expect(sendMail).not.toHaveBeenCalled();
 
     const storedUser = await dataSource
       .getRepository(User)
@@ -124,55 +110,6 @@ describe('Authentication endpoints (e2e)', () => {
       .countBy({ userId: registration.user.id });
     expect(storedSessions).toBe(0);
 
-    const storedVerification = await dataSource
-      .getRepository(EmailVerificationToken)
-      .createQueryBuilder('verification')
-      .addSelect('verification.tokenHash')
-      .where('verification.userId = :userId', {
-        userId: registration.user.id,
-      })
-      .getOneOrFail();
-    expect(storedVerification.tokenHash).toBe(
-      createHash('sha256').update(verificationToken!).digest('hex'),
-    );
-    expect(storedVerification.tokenHash).not.toBe(verificationToken);
-
-    const unknownResendResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/resend-verification-email',
-      payload: { email: `missing-${randomUUID()}@example.com` },
-    });
-    expect(unknownResendResponse.statusCode).toBe(202);
-    expect(unknownResendResponse.json()).toEqual({
-      message:
-        'If an unverified account exists for that email, a verification link has been sent',
-    });
-    expect(sendMail).toHaveBeenCalledOnce();
-
-    const resendResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/resend-verification-email',
-      payload: { email: `  ${email.toUpperCase()}  ` },
-    });
-    expect(resendResponse.statusCode).toBe(202);
-    expect(resendResponse.json()).toEqual(unknownResendResponse.json());
-    expect(sendMail).toHaveBeenCalledTimes(2);
-
-    const resentMail = sendMail.mock.calls[1]?.[0] as
-      { to: string; text: string } | undefined;
-    const resentUrl = resentMail?.text.match(/https?:\/\/\S+$/)?.[0];
-    expect(resentUrl).toBeDefined();
-    activeVerificationToken = new URL(resentUrl!).searchParams.get('token')!;
-    expect(activeVerificationToken).toBeTypeOf('string');
-    expect(activeVerificationToken).not.toBe(verificationToken);
-
-    const replacedTokenResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/confirm-email',
-      payload: { token: verificationToken },
-    });
-    expect(replacedTokenResponse.statusCode).toBe(400);
-
     const duplicateResponse = await app.inject({
       method: 'POST',
       url: '/auth/register',
@@ -185,58 +122,10 @@ describe('Authentication endpoints (e2e)', () => {
       url: '/auth/login',
       payload: { email, password },
     });
-    expect(loginResponse.statusCode).toBe(403);
-    expect(loginResponse.json()).toMatchObject({
-      message: 'Email address is not verified',
-    });
-
-    const invalidConfirmationResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/confirm-email',
-      payload: { token: randomUUID() },
-    });
-    expect(invalidConfirmationResponse.statusCode).toBe(400);
-
-    const confirmationResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/confirm-email',
-      payload: { token: activeVerificationToken },
-    });
-    expect(confirmationResponse.statusCode).toBe(200);
-    expect(confirmationResponse.json()).toEqual({
-      message: 'Email confirmed',
-    });
-
-    const repeatedConfirmationResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/confirm-email',
-      payload: { token: activeVerificationToken },
-    });
-    expect(repeatedConfirmationResponse.statusCode).toBe(200);
-
-    const confirmedUser = await dataSource
-      .getRepository(User)
-      .findOneByOrFail({ id: registration.user.id });
-    expect(confirmedUser.emailVerifiedAt).toBeInstanceOf(Date);
-
-    const verifiedResendResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/resend-verification-email',
-      payload: { email },
-    });
-    expect(verifiedResendResponse.statusCode).toBe(202);
-    expect(sendMail).toHaveBeenCalledTimes(2);
-
-    const verifiedLoginResponse = await app.inject({
-      method: 'POST',
-      url: '/auth/login',
-      payload: { email, password },
-    });
-    const verifiedLogin = verifiedLoginResponse.json<AuthResponse>();
-    expect(verifiedLoginResponse.statusCode).toBe(200);
+    const verifiedLogin = loginResponse.json<AuthResponse>();
+    expect(loginResponse.statusCode).toBe(200);
     expect(verifiedLogin.user).toMatchObject({
       id: registration.user.id,
-      emailVerified: true,
       role: UserRole.USER,
     });
     expect(verifiedLogin.accessToken).toBeTypeOf('string');
@@ -268,7 +157,6 @@ describe('Authentication endpoints (e2e)', () => {
       usersRepository.create({
         email: managedEmail,
         passwordHash: 'not-used-for-authentication',
-        emailVerifiedAt: null,
         role: UserRole.USER,
       }),
     );
@@ -480,7 +368,7 @@ describe('Authentication endpoints (e2e)', () => {
       message:
         'If an account exists for that email, a password reset link has been sent',
     });
-    expect(sendMail).toHaveBeenCalledTimes(2);
+    expect(sendMail).not.toHaveBeenCalled();
 
     const forgotPasswordResponse = await app.inject({
       method: 'POST',
@@ -491,9 +379,9 @@ describe('Authentication endpoints (e2e)', () => {
     expect(forgotPasswordResponse.json()).toEqual(
       unknownForgotPasswordResponse.json(),
     );
-    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect(sendMail).toHaveBeenCalledOnce();
 
-    const resetMail = sendMail.mock.calls[2]?.[0] as
+    const resetMail = sendMail.mock.calls[0]?.[0] as
       { to: string; text: string } | undefined;
     expect(resetMail?.to).toBe(email);
     const resetUrl = resetMail?.text.match(/https?:\/\/\S+$/)?.[0];
@@ -561,7 +449,6 @@ describe('Authentication endpoints (e2e)', () => {
     expect(newPasswordLoginResponse.statusCode).toBe(200);
     expect(newPasswordLoginResponse.json<AuthResponse>().user).toMatchObject({
       id: registration.user.id,
-      emailVerified: true,
     });
   });
 

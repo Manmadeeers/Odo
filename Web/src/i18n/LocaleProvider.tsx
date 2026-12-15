@@ -20,7 +20,6 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'Session is no longer active': 'error.sessionInactive',
   'Insufficient permissions': 'error.permissions',
   'Invalid email or password': 'error.invalidCredentials',
-  'Email address is not verified': 'error.emailNotVerified',
   'Invalid or expired refresh token': 'error.invalidRefreshToken',
   'Current password is incorrect': 'error.currentPassword',
   'Saved route not found': 'error.savedRouteNotFound',
@@ -38,14 +37,11 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'Password changed successfully': 'security.changed',
   'Passwords do not match': 'register.passwordMismatch',
   'New passwords do not match': 'security.passwordMismatch',
-  'Registration successful. Check your email to verify your account':
+  'Registration successful. You can now sign in':
     'api.registrationSuccess',
-  'Email confirmed': 'confirmEmail.verifiedTitle',
   'Password reset successfully': 'api.resetSuccess',
   'If an account exists for that email, a password reset link has been sent':
     'api.resetSent',
-  'If an unverified account exists for that email, a verification link has been sent':
-    'api.verificationSent',
 }
 
 function getInitialLocale(): Locale {

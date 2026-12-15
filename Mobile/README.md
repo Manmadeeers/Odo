@@ -1,8 +1,8 @@
 # Odo Mobile
 
 Flutter client for the Odo authentication API. It mirrors the web workflow:
-registration, email verification and resend, login, session refresh, password
-recovery/reset, password change, and logout.
+registration, login, session refresh, password recovery/reset, password change,
+and logout.
 
 The signed-in home page is map-first. Riders can record a new route, pause and
 resume it, finish it into a saved activity, or select a planned route created in
@@ -64,18 +64,13 @@ Always Allow when you want an active ride to continue with the screen locked.
 
 ## Email links
 
-The app accepts these custom links:
-
-- `odo://confirm-email?token=...`
-- `odo://reset-password?token=...`
-
-To test the full mobile email flow, set these values in `Api/.env` before
-starting the API:
+The app accepts password reset links such as
+`odo://reset-password?token=...`. To test the mobile recovery flow, set this
+value in `Api/.env` before starting the API:
 
 ```dotenv
-EMAIL_VERIFICATION_URL=odo://confirm-email
 PASSWORD_RESET_URL=odo://reset-password
 ```
 
-Keep the existing `http://localhost:5173/...` values when links should open the
-web client instead.
+Keep the existing `http://localhost:5173/reset-password` value when links
+should open the web client instead.

@@ -13,12 +13,10 @@ import type {
   AuthenticationResult,
   AuthenticatedRequestUser,
   ChangePasswordResult,
-  EmailConfirmationResult,
   ForgotPasswordResult,
   LogoutResult,
   RegistrationResult,
   RefreshTokenResult,
-  ResendVerificationEmailResult,
   ResetPasswordResult,
 } from './auth.types.js';
 import { CurrentUser } from './current-user.decorator.js';
@@ -26,10 +24,6 @@ import {
   changePasswordSchema,
   type ChangePasswordDto,
 } from './dto/change-password.dto.js';
-import {
-  confirmEmailSchema,
-  type ConfirmEmailDto,
-} from './dto/confirm-email.dto.js';
 import { loginSchema, type LoginDto } from './dto/login.dto.js';
 import {
   forgotPasswordSchema,
@@ -40,10 +34,6 @@ import {
   refreshTokenSchema,
   type RefreshTokenDto,
 } from './dto/refresh-token.dto.js';
-import {
-  resendVerificationEmailSchema,
-  type ResendVerificationEmailDto,
-} from './dto/resend-verification-email.dto.js';
 import {
   resetPasswordSchema,
   type ResetPasswordDto,
@@ -100,25 +90,6 @@ export class AuthController {
       input.currentPassword,
       input.newPassword,
     );
-  }
-
-  @Post('confirm-email')
-  @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  confirmEmail(
-    @Body({ schema: confirmEmailSchema }) input: ConfirmEmailDto,
-  ): Promise<EmailConfirmationResult> {
-    return this.authService.confirmEmail(input.token);
-  }
-
-  @Post('resend-verification-email')
-  @HttpCode(HttpStatus.ACCEPTED)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  resendVerificationEmail(
-    @Body({ schema: resendVerificationEmailSchema })
-    input: ResendVerificationEmailDto,
-  ): Promise<ResendVerificationEmailResult> {
-    return this.authService.resendVerificationEmail(input.email);
   }
 
   @Post('forgot-password')

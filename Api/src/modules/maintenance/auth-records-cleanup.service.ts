@@ -8,7 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, type Repository } from 'typeorm';
 import { AuthSession } from '../auth/entities/auth-session.entity.js';
-import { EmailVerificationToken } from '../auth/entities/email-verification-token.entity.js';
 import { PasswordResetToken } from '../auth/entities/password-reset-token.entity.js';
 
 @Injectable()
@@ -23,8 +22,6 @@ export class AuthRecordsCleanupService
   constructor(
     @InjectRepository(AuthSession)
     private readonly sessionsRepository: Repository<AuthSession>,
-    @InjectRepository(EmailVerificationToken)
-    private readonly emailVerificationTokensRepository: Repository<EmailVerificationToken>,
     @InjectRepository(PasswordResetToken)
     private readonly passwordResetTokensRepository: Repository<PasswordResetToken>,
     configService: ConfigService,
@@ -57,21 +54,15 @@ export class AuthRecordsCleanupService
     const now = new Date();
 
     try {
-      const [sessions, verificationTokens, resetTokens] = await Promise.all([
+      const [sessions, resetTokens] = await Promise.all([
         this.sessionsRepository.delete({
-          expiresAt: LessThanOrEqual(now),
-        }),
-        this.emailVerificationTokensRepository.delete({
           expiresAt: LessThanOrEqual(now),
         }),
         this.passwordResetTokensRepository.delete({
           expiresAt: LessThanOrEqual(now),
         }),
       ]);
-      const deleted =
-        (sessions.affected ?? 0) +
-        (verificationTokens.affected ?? 0) +
-        (resetTokens.affected ?? 0);
+      const deleted = (sessions.affected ?? 0) + (resetTokens.affected ?? 0);
 
       if (deleted > 0) {
         this.logger.log(`Deleted ${deleted} expired authentication records`);
