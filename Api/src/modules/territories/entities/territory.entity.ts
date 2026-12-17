@@ -32,6 +32,9 @@ export class Territory {
   @Column({ name: 'area_square_meters', type: 'integer' })
   areaSquareMeters!: number;
 
+  @Column({ name: 'geometry_version', type: 'smallint', default: 1 })
+  geometryVersion!: number;
+
   @Column({ name: 'captured_at', type: 'timestamptz' })
   capturedAt!: Date;
 

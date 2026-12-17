@@ -170,6 +170,7 @@ const en = {
   'territory.savingColor': 'Saving…',
   'territory.colorSaved': 'Your territory color was updated.',
   'territory.zonesCaptured': 'zones captured',
+  'territory.areaCaptured': 'total area captured',
   'territory.mineOnly': 'Show only my territory',
   'territory.mobileHint':
     'To capture a new zone, use Territory mode in the Odo mobile app and finish where you started.',
@@ -448,6 +449,7 @@ const ru: Record<TranslationKey, string> = {
   'territory.savingColor': 'Сохраняем…',
   'territory.colorSaved': 'Цвет вашей территории обновлён.',
   'territory.zonesCaptured': 'зон захвачено',
+  'territory.areaCaptured': 'общая площадь',
   'territory.mineOnly': 'Показывать только мои территории',
   'territory.mobileHint':
     'Чтобы захватить новую зону, включите режим «Территория» в мобильном Odo и финишируйте в точке старта.',

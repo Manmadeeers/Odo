@@ -112,8 +112,20 @@ export function TerritoryPage() {
           </section>
 
           <section className="territory-summary-card">
-            <strong>{ownCount}</strong>
-            <span>{t('territory.zonesCaptured')}</span>
+            <div className="territory-summary-value">
+              <strong>{ownCount}</strong>
+              <span>{t('territory.zonesCaptured')}</span>
+            </div>
+            <div className="territory-summary-value">
+              <strong>
+                {((data?.myAreaSquareMeters ?? 0) / 1_000_000).toLocaleString(
+                  undefined,
+                  { maximumFractionDigits: 2 },
+                )}{' '}
+                km²
+              </strong>
+              <span>{t('territory.areaCaptured')}</span>
+            </div>
           </section>
 
           <label className="territory-filter">

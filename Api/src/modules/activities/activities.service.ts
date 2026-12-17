@@ -55,7 +55,8 @@ export class ActivitiesService {
       return this.toSummary(existing, territoryCaptured);
     }
 
-    this.territoriesService?.validateCapture(input);
+    const preparedTerritory =
+      await this.territoriesService?.prepareCapture(input);
 
     let plannedRoute: SavedRoute | null = null;
     if (input.plannedRouteId) {
@@ -88,7 +89,10 @@ export class ActivitiesService {
       plannedRoute,
     );
     const territoryCaptured =
-      (await this.territoriesService?.capture(activity)) ?? false;
+      (await this.territoriesService?.capture(
+        activity,
+        preparedTerritory ?? undefined,
+      )) ?? false;
     return this.toSummary(activity, territoryCaptured);
   }
 

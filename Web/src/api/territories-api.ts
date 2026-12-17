@@ -12,6 +12,7 @@ export interface Territory {
 
 export interface TerritoryMapData {
   myColor: string
+  myAreaSquareMeters: number
   territories: Territory[]
 }
 
