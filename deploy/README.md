@@ -101,6 +101,22 @@ curl -fsS https://203.0.113.10/api/health
 curl -I https://203.0.113.10/
 ```
 
+### Request limiting
+
+Nginx applies per-client edge protection before requests reach the API:
+
+- API requests: 10 requests/second with a burst allowance of 20.
+- Sensitive authentication requests: 30 requests/minute with a burst allowance
+  of 10 shared across login, registration, password reset, and password change.
+- Concurrent API requests: 20 per client address.
+
+Requests rejected by Nginx receive `429 Too Many Requests`, a JSON response, and
+`Retry-After: 60`. The NestJS throttler remains the authoritative lower-rate
+layer for individual routes. Nginx is directly internet-facing in this stack
+and deliberately replaces incoming forwarding headers with the TCP peer
+address. If a trusted CDN or load balancer is added later, configure explicit
+`set_real_ip_from` ranges before changing this behavior.
+
 To add sample captured territories after the territory migration has been
 deployed, follow [SEED_TERRITORIES.md](SEED_TERRITORIES.md).
 
