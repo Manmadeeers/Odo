@@ -17,7 +17,7 @@ class LanguageToggleButton extends StatelessWidget {
       onPressed: controller.toggle,
       color: foregroundColor,
       icon: Text(
-        controller.isRussian ? 'EN' : 'RU',
+        controller.isRussian ? 'RU' : 'EN',
         style: TextStyle(
           color: foregroundColor,
           fontSize: 12,
