@@ -2364,12 +2364,17 @@
 }
 
 .territory-summary-card {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.territory-summary-value {
   display: flex;
   align-items: baseline;
   gap: 0.65rem;
 }
 
-.territory-summary-card strong {
+.territory-summary-value strong {
   color: var(--success);
   font-size: 2rem;
 }

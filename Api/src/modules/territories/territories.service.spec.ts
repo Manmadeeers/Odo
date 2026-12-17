@@ -7,6 +7,7 @@ import {
 import type { User } from '../users/entities/user.entity.js';
 import type { Territory } from './entities/territory.entity.js';
 import { TerritoriesService } from './territories.service.js';
+import type { TerritoryStreetMatcherService } from './territory-street-matcher.service.js';
 
 const activity = {
   id: '98f3f315-b4ca-42aa-a596-21f5c2ad7162',
@@ -25,6 +26,17 @@ const activity = {
 
 describe('TerritoriesService', () => {
   it('captures a closed ride loop and assigns its owner a color', async () => {
+    const matchedCoordinates = [
+      [27.56, 53.9],
+      [27.561, 53.9],
+      [27.561, 53.901],
+      [27.56, 53.901],
+      [27.56, 53.9],
+    ];
+    const matchStreet = vi.fn().mockResolvedValue(matchedCoordinates);
+    const streetMatcher = {
+      match: matchStreet,
+    } as unknown as TerritoryStreetMatcherService;
     const saveTerritory = vi.fn((territory: Territory) =>
       Promise.resolve(territory),
     );
@@ -48,6 +60,7 @@ describe('TerritoriesService', () => {
     const captured = await new TerritoriesService(
       territoriesRepository,
       usersRepository,
+      streetMatcher,
     ).capture(activity);
 
     expect(captured).toBe(true);
@@ -57,15 +70,23 @@ describe('TerritoriesService', () => {
       expect.objectContaining({
         activityId: activity.id,
         userId: activity.userId,
+        coordinates: matchedCoordinates,
         areaSquareMeters: expect.any(Number),
+        geometryVersion: 2,
       }),
     );
+    expect(matchStreet).toHaveBeenCalledWith(activity.points);
   });
 
-  it('rejects a territory trip that does not return to its start', () => {
+  it('rejects a territory trip that does not return to its start', async () => {
+    const matchStreet = vi.fn();
+    const streetMatcher = {
+      match: matchStreet,
+    } as unknown as TerritoryStreetMatcherService;
     const service = new TerritoriesService(
       {} as Repository<Territory>,
       {} as Repository<User>,
+      streetMatcher,
     );
     const openTrip = Object.assign(new TrackedActivity(), activity, {
       points: [
@@ -74,8 +95,8 @@ describe('TerritoriesService', () => {
       ],
     });
 
-    expect(() =>
-      service.validateCapture({
+    await expect(
+      service.prepareCapture({
         clientId: 'fda9c762-4b1f-48bb-9134-132f807993bf',
         plannedRouteId: null,
         startedAt: '2026-12-13T10:00:00.000Z',
@@ -85,6 +106,119 @@ describe('TerritoriesService', () => {
         mode: ActivityMode.TERRITORY,
         points: openTrip.points,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
+    expect(matchStreet).not.toHaveBeenCalled();
+  });
+
+  it('totals the recalculated area of the current user territories', async () => {
+    const user = {
+      id: activity.userId,
+      email: 'rider@example.com',
+      territoryColor: '#23653d',
+    } as User;
+    const otherUser = {
+      id: '36a75a3f-54d8-4907-bdb8-cefb9961502a',
+      email: 'other@example.com',
+      territoryColor: '#d9573f',
+    } as User;
+    const territoriesRepository = {
+      find: vi.fn().mockResolvedValue([
+        {
+          id: 'territory-1',
+          userId: user.id,
+          user,
+          coordinates: [],
+          areaSquareMeters: 12_500,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+        {
+          id: 'territory-2',
+          userId: user.id,
+          user,
+          coordinates: [],
+          areaSquareMeters: 7_500,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+        {
+          id: 'territory-3',
+          userId: otherUser.id,
+          user: otherUser,
+          coordinates: [],
+          areaSquareMeters: 50_000,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+      ]),
+    } as unknown as Repository<Territory>;
+    const usersRepository = {
+      findOneByOrFail: vi.fn().mockResolvedValue(user),
+    } as unknown as Repository<User>;
+    const service = new TerritoriesService(
+      territoriesRepository,
+      usersRepository,
+      {} as TerritoryStreetMatcherService,
+    );
+
+    const map = await service.map(user.id);
+
+    expect(map.myAreaSquareMeters).toBe(20_000);
+  });
+
+  it('upgrades a legacy territory from its recorded street trace', async () => {
+    const user = {
+      id: activity.userId,
+      email: 'rider@example.com',
+      territoryColor: '#23653d',
+    } as User;
+    const legacy = {
+      id: 'territory-1',
+      userId: user.id,
+      user,
+      activity,
+      coordinates: [
+        [27.56, 53.9],
+        [27.561, 53.901],
+        [27.56, 53.9],
+      ],
+      areaSquareMeters: 1_000,
+      geometryVersion: 1,
+      capturedAt: new Date(),
+    } as Territory;
+    const matchedCoordinates = [
+      [27.56, 53.9],
+      [27.561, 53.9],
+      [27.561, 53.901],
+      [27.56, 53.901],
+      [27.56, 53.9],
+    ];
+    const saveTerritory = vi.fn((territory: Territory) =>
+      Promise.resolve(territory),
+    );
+    const territoriesRepository = {
+      find: vi.fn().mockResolvedValue([legacy]),
+      save: saveTerritory,
+    } as unknown as Repository<Territory>;
+    const usersRepository = {
+      findOneByOrFail: vi.fn().mockResolvedValue(user),
+    } as unknown as Repository<User>;
+    const matchStreet = vi.fn().mockResolvedValue(matchedCoordinates);
+    const service = new TerritoriesService(
+      territoriesRepository,
+      usersRepository,
+      { match: matchStreet } as unknown as TerritoryStreetMatcherService,
+    );
+
+    const map = await service.map(user.id);
+
+    expect(matchStreet).toHaveBeenCalledWith(activity.points);
+    expect(saveTerritory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coordinates: matchedCoordinates,
+        geometryVersion: 2,
+      }),
+    );
+    expect(map.myAreaSquareMeters).toBeGreaterThan(1_000);
   });
 });

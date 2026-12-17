@@ -4,9 +4,8 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { LessThan, QueryFailedError, type Repository } from 'typeorm';
 import type { TrackedPoint } from '../activities/activities.types.js';
-import type { CreateActivityDto } from '../activities/dto/create-activity.dto.js';
 import {
   ActivityMode,
   TrackedActivity,
@@ -15,11 +14,13 @@ import { User } from '../users/entities/user.entity.js';
 import type { UpdateTerritoryColorDto } from './dto/update-territory-color.dto.js';
 import { Territory } from './entities/territory.entity.js';
 import type { TerritoryMap } from './territories.types.js';
+import { TerritoryStreetMatcherService } from './territory-street-matcher.service.js';
 
 const LOOP_RADIUS_METERS = 75;
 const MAX_ENDPOINT_ACCURACY_METERS = 50;
 const MIN_ROUTE_DISTANCE_METERS = 300;
 const MIN_AREA_SQUARE_METERS = 1_000;
+const STREET_MATCHED_GEOMETRY_VERSION = 2;
 const DEFAULT_COLORS = [
   '#d9573f',
   '#23653d',
@@ -31,6 +32,11 @@ const DEFAULT_COLORS = [
   '#5b6cba',
 ];
 
+interface PreparedTerritoryCapture {
+  coordinates: number[][];
+  areaSquareMeters: number;
+}
+
 @Injectable()
 export class TerritoriesService {
   constructor(
@@ -38,9 +44,26 @@ export class TerritoriesService {
     private readonly territoriesRepository: Repository<Territory>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly streetMatcher: TerritoryStreetMatcherService,
   ) {}
 
-  async capture(activity: TrackedActivity): Promise<boolean> {
+  async prepareCapture(
+    activity: Pick<TrackedActivity, 'mode' | 'points' | 'distanceMeters'>,
+  ): Promise<PreparedTerritoryCapture | null> {
+    if (activity.mode !== ActivityMode.TERRITORY) return null;
+    this.validateLoop(activity);
+    const coordinates = await this.streetMatcher.match(activity.points);
+    const areaSquareMeters = Math.round(this.polygonArea(coordinates));
+    if (areaSquareMeters < MIN_AREA_SQUARE_METERS) {
+      throw new BadRequestException('The captured territory is too small');
+    }
+    return { coordinates, areaSquareMeters };
+  }
+
+  async capture(
+    activity: TrackedActivity,
+    prepared?: PreparedTerritoryCapture,
+  ): Promise<boolean> {
     if (activity.mode !== ActivityMode.TERRITORY) return false;
 
     const existing = await this.territoriesRepository.findOneBy({
@@ -48,42 +71,46 @@ export class TerritoriesService {
     });
     if (existing) return true;
 
-    const { coordinates, areaSquareMeters } = this.validateLoop(activity);
+    const capture = prepared ?? (await this.prepareCapture(activity));
+    if (!capture) return false;
     await this.ensureUserColor(activity.userId);
     await this.territoriesRepository.save(
       this.territoriesRepository.create({
         userId: activity.userId,
         activityId: activity.id,
-        coordinates,
-        areaSquareMeters,
+        coordinates: capture.coordinates,
+        areaSquareMeters: capture.areaSquareMeters,
+        geometryVersion: STREET_MATCHED_GEOMETRY_VERSION,
         capturedAt: activity.finishedAt,
       }),
     );
     return true;
   }
 
-  validateCapture(input: CreateActivityDto): void {
-    if (input.mode !== ActivityMode.TERRITORY) return;
-    this.validateLoop(input);
-  }
-
   async map(userId: string): Promise<TerritoryMap> {
     const myColor = await this.ensureUserColor(userId);
+    await this.upgradeLegacyGeometry();
     const territories = await this.territoriesRepository.find({
       relations: { user: true },
       order: { capturedAt: 'DESC' },
     });
+    const summaries = territories.map((territory) => ({
+      id: territory.id,
+      ownerName: this.toDisplayName(territory.user.email),
+      isOwn: territory.userId === userId,
+      color: territory.user.territoryColor ?? '#607d6f',
+      coordinates: territory.coordinates,
+      areaSquareMeters: territory.areaSquareMeters,
+      capturedAt: territory.capturedAt,
+    }));
     return {
       myColor,
-      territories: territories.map((territory) => ({
-        id: territory.id,
-        ownerName: this.toDisplayName(territory.user.email),
-        isOwn: territory.userId === userId,
-        color: territory.user.territoryColor ?? '#607d6f',
-        coordinates: territory.coordinates,
-        areaSquareMeters: territory.areaSquareMeters,
-        capturedAt: territory.capturedAt,
-      })),
+      myAreaSquareMeters: summaries.reduce(
+        (total, territory) =>
+          territory.isOwn ? total + territory.areaSquareMeters : total,
+        0,
+      ),
+      territories: summaries,
     };
   }
 
@@ -107,10 +134,7 @@ export class TerritoriesService {
 
   private validateLoop(
     activity: Pick<TrackedActivity, 'points' | 'distanceMeters'>,
-  ): {
-    coordinates: number[][];
-    areaSquareMeters: number;
-  } {
+  ): void {
     const points = activity.points;
     const first = points[0];
     const last = points.at(-1);
@@ -131,26 +155,18 @@ export class TerritoriesService {
         'Finish within 75 meters of the territory starting point',
       );
     }
-
-    const coordinates = points.map((point) => [point.lon, point.lat]);
-    coordinates.push([first.lon, first.lat]);
-    const areaSquareMeters = Math.round(this.polygonArea(points));
-    if (areaSquareMeters < MIN_AREA_SQUARE_METERS) {
-      throw new BadRequestException('The captured territory is too small');
-    }
-    return { coordinates, areaSquareMeters };
   }
 
-  private polygonArea(points: TrackedPoint[]): number {
-    const origin = points[0];
-    const latitudeRadians = (origin.lat * Math.PI) / 180;
-    const projected = points.map((point) => ({
+  private polygonArea(coordinates: number[][]): number {
+    const [originLongitude, originLatitude] = coordinates[0];
+    const latitudeRadians = (originLatitude * Math.PI) / 180;
+    const projected = coordinates.map(([longitude, latitude]) => ({
       x:
-        (point.lon - origin.lon) *
+        (longitude - originLongitude) *
         (Math.PI / 180) *
         6_371_000 *
         Math.cos(latitudeRadians),
-      y: (point.lat - origin.lat) * (Math.PI / 180) * 6_371_000,
+      y: (latitude - originLatitude) * (Math.PI / 180) * 6_371_000,
     }));
     let twiceArea = 0;
     for (let index = 0; index < projected.length; index += 1) {
@@ -159,6 +175,33 @@ export class TerritoriesService {
       twiceArea += current.x * next.y - next.x * current.y;
     }
     return Math.abs(twiceArea) / 2;
+  }
+
+  private async upgradeLegacyGeometry(): Promise<void> {
+    const territories = await this.territoriesRepository.find({
+      where: {
+        geometryVersion: LessThan(STREET_MATCHED_GEOMETRY_VERSION),
+      },
+      relations: { activity: true },
+    });
+    await Promise.all(
+      territories.map(async (territory) => {
+        try {
+          const coordinates = await this.streetMatcher.match(
+            territory.activity.points,
+          );
+          const areaSquareMeters = Math.round(this.polygonArea(coordinates));
+          if (areaSquareMeters < MIN_AREA_SQUARE_METERS) return;
+
+          territory.coordinates = coordinates;
+          territory.areaSquareMeters = areaSquareMeters;
+          territory.geometryVersion = STREET_MATCHED_GEOMETRY_VERSION;
+          await this.territoriesRepository.save(territory);
+        } catch {
+          // Keep the legacy polygon available and retry its upgrade later.
+        }
+      }),
+    );
   }
 
   private distanceMeters(first: TrackedPoint, second: TrackedPoint): number {
