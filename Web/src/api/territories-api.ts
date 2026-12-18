@@ -14,6 +14,16 @@ export interface TerritoryMapData {
   myColor: string
   myAreaSquareMeters: number
   territories: Territory[]
+  leaderboard: TerritoryLeaderboardEntry[]
+}
+
+export interface TerritoryLeaderboardEntry {
+  rank: number
+  ownerName: string
+  isOwn: boolean
+  color: string
+  zonesCaptured: number
+  areaSquareMeters: number
 }
 
 function authorization(accessToken: string) {

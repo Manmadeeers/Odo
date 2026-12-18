@@ -110,7 +110,7 @@ describe('TerritoriesService', () => {
     expect(matchStreet).not.toHaveBeenCalled();
   });
 
-  it('totals the recalculated area of the current user territories', async () => {
+  it('totals territories and ranks riders by area, then zone count', async () => {
     const user = {
       id: activity.userId,
       email: 'rider@example.com',
@@ -164,6 +164,82 @@ describe('TerritoriesService', () => {
     const map = await service.map(user.id);
 
     expect(map.myAreaSquareMeters).toBe(20_000);
+    expect(map.leaderboard).toEqual([
+      {
+        rank: 1,
+        ownerName: 'other',
+        isOwn: false,
+        color: '#d9573f',
+        zonesCaptured: 1,
+        areaSquareMeters: 50_000,
+      },
+      {
+        rank: 2,
+        ownerName: 'rider',
+        isOwn: true,
+        color: '#23653d',
+        zonesCaptured: 2,
+        areaSquareMeters: 20_000,
+      },
+    ]);
+  });
+
+  it('uses captured zone count to break equal-area leaderboard ties', async () => {
+    const user = {
+      id: activity.userId,
+      email: 'rider@example.com',
+      territoryColor: '#23653d',
+    } as User;
+    const otherUser = {
+      id: '36a75a3f-54d8-4907-bdb8-cefb9961502a',
+      email: 'other@example.com',
+      territoryColor: '#d9573f',
+    } as User;
+    const territoriesRepository = {
+      find: vi.fn().mockResolvedValue([
+        {
+          id: 'territory-1',
+          userId: user.id,
+          user,
+          coordinates: [],
+          areaSquareMeters: 10_000,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+        {
+          id: 'territory-2',
+          userId: user.id,
+          user,
+          coordinates: [],
+          areaSquareMeters: 10_000,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+        {
+          id: 'territory-3',
+          userId: otherUser.id,
+          user: otherUser,
+          coordinates: [],
+          areaSquareMeters: 20_000,
+          geometryVersion: 2,
+          capturedAt: new Date(),
+        },
+      ]),
+    } as unknown as Repository<Territory>;
+    const usersRepository = {
+      findOneByOrFail: vi.fn().mockResolvedValue(user),
+    } as unknown as Repository<User>;
+
+    const map = await new TerritoriesService(
+      territoriesRepository,
+      usersRepository,
+      {} as TerritoryStreetMatcherService,
+    ).map(user.id);
+
+    expect(map.leaderboard.map(({ ownerName }) => ownerName)).toEqual([
+      'rider',
+      'other',
+    ]);
   });
 
   it('upgrades a legacy territory from its recorded street trace', async () => {
