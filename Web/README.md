@@ -1,33 +1,37 @@
 # Odo Web
 
-React and TypeScript web client for Odo, built with Vite.
+Web client for Odo app(Built with React TS and Vite)
 
-## Run locally
+Odo Web offers more or less administrative and planning
+functions:
 
-Start the API on `http://localhost:3000`, then run:
+### Route planning:
+A user can plan routes by clicking on a map and selecting
+milestone points along the route. Later these planned 
+routes can be tracked and accomplished from `Odo Mobile`
+### Territory capture view
+A user can view a territory he and other users have captured
+(using Odo Mobile), view the amount of separate capture zones
+and the total square of captured territory
+### Social
+Users can share their routes, view and test other's users
+routed, view and interract with liderboards etc.
 
-```bash
-npm install
-npm run dev
-```
+## Run
+Current supported version is deployed on the server and
+can be accessed via the folowing link: [Odo](https://185.246.152.251)
 
-Vite serves the app at `http://localhost:5173` and proxies `/api` requests to
-the local API. Copy `.env.example` to `.env` only when you need to override the
-API base URL.
+If needed the React project could be ran loaclly.
 
-## Authentication routes
-
-- `/login`
-- `/register`
-- `/check-email`
-- `/confirm-email?token=...`
-- `/forgot-password`
-- `/reset-password?token=...`
-- `/account` (authenticated)
-
-## Checks
-
-```bash
-npm run lint
-npm run build
-```
+### Prerequisites:
+1. Assuming that the API local project is up
+2. Install necessary packagees
+    ```bash
+    npm install
+    ```
+3. Build and run the application
+    ```bash
+    npm run build
+    npm run lint
+    npm run dev
+    ```

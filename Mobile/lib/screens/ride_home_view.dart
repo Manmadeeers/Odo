@@ -19,6 +19,7 @@ import '../tracking/heading_utils.dart';
 import '../tracking/location_service.dart';
 import '../tracking/tracking_models.dart';
 import '../widgets/glance_navigator.dart';
+import '../widgets/ride_start_panel.dart';
 
 class RideHomeView extends StatefulWidget {
   const RideHomeView({
@@ -1036,11 +1037,14 @@ class _RideHomeViewState extends State<RideHomeView>
                     ),
                   ],
                 ),
-              const Align(
+              Align(
                 alignment: Alignment.bottomRight,
                 child: Padding(
-                  padding: EdgeInsets.only(right: 8, bottom: 210),
-                  child: DecoratedBox(
+                  padding: EdgeInsets.only(
+                    right: 8,
+                    bottom: _ridePanelExpanded ? 210 : 88,
+                  ),
+                  child: const DecoratedBox(
                     decoration: BoxDecoration(color: Color(0xBFFFFFFF)),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
@@ -1294,72 +1298,39 @@ class _RidePanel extends StatelessWidget {
                 onPressed: onClearPlannedRoute,
                 icon: const Icon(Icons.close_rounded),
               ),
+              IconButton(
+                key: const Key('planned-ride-panel-toggle'),
+                tooltip: context.tr(
+                  expanded ? 'Collapse ride controls' : 'Expand ride controls',
+                ),
+                onPressed: () => onExpandedChanged(!expanded),
+                icon: Icon(
+                  expanded
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.keyboard_arrow_up_rounded,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: isBusy ? null : onStartPlannedRide,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(context.tr('Start this route')),
-          ),
+          if (expanded) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: isBusy ? null : onStartPlannedRide,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(context.tr('Start this route')),
+            ),
+          ],
         ],
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          context.tr('Where are we riding?'),
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          context.tr('Record a new ride or follow one of your saved routes.'),
-        ),
-        const SizedBox(height: 14),
-        Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: isBusy ? null : onStartFreeRide,
-                    icon: const Icon(
-                      Icons.fiber_manual_record_rounded,
-                      size: 18,
-                    ),
-                    label: Text(context.tr('Track ride')),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                    ),
-                    onPressed: isBusy ? null : onChooseRoute,
-                    icon: const Icon(Icons.route_rounded),
-                    label: Text(context.tr('Planned route')),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: isBusy ? null : onStartTerritory,
-              icon: const Icon(Icons.hexagon_outlined),
-              label: Text(context.tr('Capture territory')),
-            ),
-          ],
-        ),
-      ],
+    return RideStartPanel(
+      expanded: expanded,
+      isBusy: isBusy,
+      onExpandedChanged: onExpandedChanged,
+      onStartFreeRide: onStartFreeRide,
+      onStartTerritory: onStartTerritory,
+      onChooseRoute: onChooseRoute,
     );
   }
 
