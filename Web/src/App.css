@@ -2379,6 +2379,127 @@
   font-size: 2rem;
 }
 
+.territory-leaderboard {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.territory-leaderboard-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.territory-leaderboard-heading .eyebrow {
+  margin: 0 0 0.3rem;
+  font-size: 0.68rem;
+}
+
+.territory-leaderboard-heading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.territory-leaderboard-heading > span {
+  font-size: 1.35rem;
+}
+
+.territory-leaderboard-list {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 21rem;
+  padding: 0.15rem;
+  margin: 1rem -0.15rem 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.territory-leaderboard-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.8rem 0.7rem minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  align-items: center;
+  min-height: 3.65rem;
+  padding: 0.65rem;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+}
+
+.territory-leaderboard-entry.is-own {
+  border-color: var(--forest);
+  box-shadow: inset 3px 0 0 var(--forest);
+}
+
+.territory-leaderboard-rank {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 850;
+  text-align: center;
+}
+
+.territory-leaderboard-entry:nth-child(-n + 3)
+  .territory-leaderboard-rank {
+  color: var(--success);
+  font-size: 1.05rem;
+}
+
+.territory-leaderboard-color {
+  width: 0.7rem;
+  height: 2rem;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 999px;
+}
+
+.territory-leaderboard-rider {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.territory-leaderboard-rider strong {
+  overflow: hidden;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.territory-leaderboard-rider span,
+.territory-leaderboard-empty {
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+}
+
+.territory-leaderboard-area {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.territory-leaderboard-you {
+  position: absolute;
+  top: -0.45rem;
+  right: 0.5rem;
+  padding: 0.12rem 0.45rem;
+  color: var(--surface);
+  font-size: 0.62rem;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--forest);
+  border-radius: 999px;
+}
+
+.territory-leaderboard-empty {
+  margin: 1rem 0 0;
+  line-height: 1.5;
+}
+
 .territory-filter {
   display: flex;
   gap: 0.65rem;

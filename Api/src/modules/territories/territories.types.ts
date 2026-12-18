@@ -8,8 +8,18 @@ export interface TerritorySummary {
   capturedAt: Date;
 }
 
+export interface TerritoryLeaderboardEntry {
+  rank: number;
+  ownerName: string;
+  isOwn: boolean;
+  color: string;
+  zonesCaptured: number;
+  areaSquareMeters: number;
+}
+
 export interface TerritoryMap {
   myColor: string;
   myAreaSquareMeters: number;
   territories: TerritorySummary[];
+  leaderboard: TerritoryLeaderboardEntry[];
 }

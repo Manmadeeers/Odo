@@ -103,6 +103,31 @@ export class TerritoriesService {
       areaSquareMeters: territory.areaSquareMeters,
       capturedAt: territory.capturedAt,
     }));
+    const leaderboardByUser = new Map<
+      string,
+      Omit<NonNullable<TerritoryMap['leaderboard']>[number], 'rank'>
+    >();
+    for (const territory of territories) {
+      const current = leaderboardByUser.get(territory.userId);
+      leaderboardByUser.set(territory.userId, {
+        ownerName: this.toDisplayName(territory.user.email),
+        isOwn: territory.userId === userId,
+        color: territory.user.territoryColor ?? '#607d6f',
+        zonesCaptured: (current?.zonesCaptured ?? 0) + 1,
+        areaSquareMeters:
+          (current?.areaSquareMeters ?? 0) + territory.areaSquareMeters,
+      });
+    }
+    const leaderboard = [...leaderboardByUser.entries()]
+      .sort(
+        ([firstUserId, first], [secondUserId, second]) =>
+          second.areaSquareMeters - first.areaSquareMeters ||
+          second.zonesCaptured - first.zonesCaptured ||
+          first.ownerName.localeCompare(second.ownerName) ||
+          firstUserId.localeCompare(secondUserId),
+      )
+      .map(([, entry], index) => ({ ...entry, rank: index + 1 }));
+
     return {
       myColor,
       myAreaSquareMeters: summaries.reduce(
@@ -111,6 +136,7 @@ export class TerritoriesService {
         0,
       ),
       territories: summaries,
+      leaderboard,
     };
   }
 

@@ -171,6 +171,11 @@ const en = {
   'territory.colorSaved': 'Your territory color was updated.',
   'territory.zonesCaptured': 'zones captured',
   'territory.areaCaptured': 'total area captured',
+  'territory.leaderboardEyebrow': 'Rider standings',
+  'territory.leaderboardTitle': 'Territory leaderboard',
+  'territory.leaderboardEmpty': 'Capture the first zone to lead the board.',
+  'territory.leaderboardZones': 'Zones: {count}',
+  'territory.leaderboardYou': 'You',
   'territory.mineOnly': 'Show only my territory',
   'territory.mobileHint':
     'To capture a new zone, use Territory mode in the Odo mobile app and finish where you started.',
@@ -450,6 +455,11 @@ const ru: Record<TranslationKey, string> = {
   'territory.colorSaved': 'Цвет вашей территории обновлён.',
   'territory.zonesCaptured': 'зон захвачено',
   'territory.areaCaptured': 'общая площадь',
+  'territory.leaderboardEyebrow': 'Рейтинг участников',
+  'territory.leaderboardTitle': 'Лидеры территорий',
+  'territory.leaderboardEmpty': 'Захватите первую зону и возглавьте рейтинг.',
+  'territory.leaderboardZones': 'Зон: {count}',
+  'territory.leaderboardYou': 'Вы',
   'territory.mineOnly': 'Показывать только мои территории',
   'territory.mobileHint':
     'Чтобы захватить новую зону, включите режим «Территория» в мобильном Odo и финишируйте в точке старта.',

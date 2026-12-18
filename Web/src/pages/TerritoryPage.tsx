@@ -6,6 +6,7 @@ import {
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
 import { TerritoryMap } from '../components/map/TerritoryMap'
+import { TerritoryLeaderboard } from '../components/territory/TerritoryLeaderboard'
 import { FormStatus } from '../components/ui/FormStatus'
 import { useLocale } from '../i18n/useLocale'
 import { getErrorMessage } from '../lib/forms'
@@ -62,6 +63,9 @@ export function TerritoryPage() {
         myColor: result.color,
         territories: data.territories.map((territory) =>
           territory.isOwn ? { ...territory, color: result.color } : territory,
+        ),
+        leaderboard: data.leaderboard.map((entry) =>
+          entry.isOwn ? { ...entry, color: result.color } : entry,
         ),
       })
       setStatus(t('territory.colorSaved'))
@@ -127,6 +131,8 @@ export function TerritoryPage() {
               <span>{t('territory.areaCaptured')}</span>
             </div>
           </section>
+
+          {data && <TerritoryLeaderboard entries={data.leaderboard} />}
 
           <label className="territory-filter">
             <input
