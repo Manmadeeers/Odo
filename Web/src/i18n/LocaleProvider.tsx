@@ -34,6 +34,20 @@ const apiMessageKeys: Record<string, TranslationKey> = {
   'Admins cannot change their own role': 'error.ownRole',
   'Admins cannot delete their own account': 'error.ownAccount',
   'That territory color is already in use': 'error.territoryColorUsed',
+  'Google sign-in popup was blocked. Allow pop-ups and try again.':
+    'error.googlePopupBlocked',
+  'This domain is not authorized for Google sign-in.':
+    'error.googleUnauthorizedDomain',
+  'Google sign-in is unavailable right now. Please try again.':
+    'error.googleUnavailable',
+  'Firebase could not complete Google sign-in. Please try again.':
+    'error.googleFirebaseFailed',
+  'Invalid Google sign-in token': 'error.googleInvalidToken',
+  'Invalid or expired Google sign-in token': 'error.googleInvalidToken',
+  'Google sign-in is not configured on the Odo server':
+    'error.googleServerNotConfigured',
+  'An Odo account already exists with this email. Sign in with your password.':
+    'error.googleAccountConflict',
   'Password changed successfully': 'security.changed',
   'Passwords do not match': 'register.passwordMismatch',
   'New passwords do not match': 'security.passwordMismatch',

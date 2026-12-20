@@ -5,6 +5,7 @@ export interface AuthContextValue {
   user: AuthenticatedUser | null
   isInitializing: boolean
   login: (email: string, password: string) => Promise<AuthenticatedUser>
+  loginWithGoogle: () => Promise<AuthenticatedUser | null>
   logout: () => Promise<void>
   runAuthenticated: <T>(
     operation: (accessToken: string) => Promise<T>,

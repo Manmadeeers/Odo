@@ -9,10 +9,20 @@ import {
 import { authApi, type AuthSession } from '../api/auth-api'
 import { ApiError } from '../api/http'
 import { AuthContext, type AuthContextValue } from './auth-context'
+import type { ExternalIdentityProvider } from './external-identity-provider'
 
 const REFRESH_TOKEN_KEY = 'odo.auth.refreshToken'
 
 let initialSessionPromise: Promise<AuthSession | null> | null = null
+let externalIdentityProviderPromise: Promise<ExternalIdentityProvider> | null =
+  null
+
+function loadExternalIdentityProvider() {
+  externalIdentityProviderPromise ??= import(
+    './external-identity-provider'
+  ).then((module) => module.externalIdentityProvider)
+  return externalIdentityProviderPromise
+}
 
 function restoreInitialSession() {
   if (!initialSessionPromise) {
@@ -123,6 +133,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [saveSession],
   )
 
+  const loginWithGoogle = useCallback(async () => {
+    const externalIdentityProvider = await loadExternalIdentityProvider()
+    const idToken = await externalIdentityProvider.signInWithGoogle()
+    if (!idToken) return null
+
+    try {
+      const nextSession = await authApi.loginWithFirebase(idToken)
+      saveSession(nextSession)
+      return nextSession.user
+    } catch (error: unknown) {
+      await externalIdentityProvider.signOut().catch(() => undefined)
+      throw error
+    }
+  }, [saveSession])
+
   const logout = useCallback(async () => {
     try {
       if (sessionRef.current || localStorage.getItem(REFRESH_TOKEN_KEY)) {
@@ -132,6 +157,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Local sign-out must still succeed when the API is unavailable.
     } finally {
       clearSession()
+      const externalIdentityProvider = await externalIdentityProviderPromise?.catch(
+        () => null,
+      )
+      await externalIdentityProvider?.signOut().catch(() => undefined)
     }
   }, [clearSession, runAuthenticated])
 
@@ -149,6 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       isInitializing,
       login,
+      loginWithGoogle,
       logout,
       runAuthenticated,
       changePassword,
@@ -157,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changePassword,
       isInitializing,
       login,
+      loginWithGoogle,
       logout,
       runAuthenticated,
       session?.user,
