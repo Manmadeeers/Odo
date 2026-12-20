@@ -57,6 +57,24 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+      _status = null;
+    });
+
+    try {
+      await widget.authController.loginWithGoogle();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     String? validator(String? value, String? Function(String?) validate) {
@@ -78,9 +96,8 @@ class _LoginPageState extends State<LoginPage> {
               final result = await Navigator.of(context)
                   .push<RegistrationResult>(
                     MaterialPageRoute(
-                      builder: (_) => RegisterPage(
-                        authController: widget.authController,
-                      ),
+                      builder: (_) =>
+                          RegisterPage(authController: widget.authController),
                     ),
                   );
               if (!mounted || result == null) return;
@@ -143,7 +160,28 @@ class _LoginPageState extends State<LoginPage> {
                 label: context.tr('Sign in'),
                 busyLabel: context.tr('Signing in…'),
                 isBusy: _isSubmitting,
-                onPressed: _submit,
+                onPressed: _isSubmitting ? null : _submit,
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(context.tr('OR')),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                key: const Key('google-sign-in-button'),
+                onPressed: _isSubmitting ? null : _signInWithGoogle,
+                icon: const Icon(Icons.account_circle_outlined),
+                label: Text(context.tr('Continue with Google')),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
               ),
             ],
           ),

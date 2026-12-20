@@ -29,6 +29,11 @@ class AuthApi {
     return AuthSession.fromJson(json);
   }
 
+  Future<AuthSession> loginWithFirebase(String idToken) async {
+    final json = await _post('/auth/firebase', {'idToken': idToken});
+    return AuthSession.fromJson(json);
+  }
+
   Future<AuthSession> refresh(String refreshToken) async {
     final json = await _post('/auth/refresh-token', {
       'refreshToken': refreshToken,

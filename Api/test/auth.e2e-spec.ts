@@ -9,6 +9,11 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { AuthSession } from '../src/modules/auth/entities/auth-session.entity.js';
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
+import {
+  IdentityProvider,
+  UserIdentity,
+} from '../src/modules/auth/entities/user-identity.entity.js';
+import { FirebaseTokenVerifier } from '../src/modules/auth/firebase-token-verifier.service.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { User, UserRole } from '../src/modules/users/entities/user.entity.js';
 
@@ -37,7 +42,10 @@ describe('Authentication endpoints (e2e)', () => {
   const password = 'correct horse battery staple';
   const changedPassword = 'changed correct horse battery staple';
   const resetPassword = 'reset correct horse battery staple';
+  const googleEmail = `google-${randomUUID()}@example.com`;
+  const googleSubject = `google-${randomUUID()}`;
   const sendMail = vi.fn().mockResolvedValue(undefined);
+  const verifyGoogleIdToken = vi.fn();
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -47,6 +55,8 @@ describe('Authentication endpoints (e2e)', () => {
       .useValue(new PasswordHasher({ logN: 10 }))
       .overrideProvider(MailService)
       .useValue({ send: sendMail })
+      .overrideProvider(FirebaseTokenVerifier)
+      .useValue({ verifyGoogleIdToken })
       .compile();
 
     app = moduleFixture.createNestApplication<NestFastifyApplication>(
@@ -452,11 +462,88 @@ describe('Authentication endpoints (e2e)', () => {
     });
   });
 
+  it('creates and reuses an Odo account for a verified Firebase Google identity', async () => {
+    if (!app) {
+      throw new Error('Test application was not initialized');
+    }
+    verifyGoogleIdToken.mockResolvedValue({
+      email: googleEmail,
+      googleSubject,
+    });
+    const idToken = 'firebase-id-token-'.repeat(10);
+
+    const firstResponse = await app.inject({
+      method: 'POST',
+      url: '/auth/firebase',
+      payload: { idToken },
+    });
+    expect(firstResponse.statusCode).toBe(200);
+    const firstSession = firstResponse.json<AuthResponse>();
+    expect(firstSession.user).toMatchObject({
+      email: googleEmail,
+      role: UserRole.USER,
+    });
+
+    const storedUser = await dataSource
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id: firstSession.user.id })
+      .getOneOrFail();
+    expect(storedUser.passwordHash).toBeNull();
+    expect(
+      await dataSource.getRepository(UserIdentity).findOneByOrFail({
+        userId: firstSession.user.id,
+        provider: IdentityProvider.GOOGLE,
+        subject: googleSubject,
+      }),
+    ).toBeDefined();
+
+    const secondResponse = await app.inject({
+      method: 'POST',
+      url: '/auth/firebase',
+      payload: { idToken },
+    });
+    expect(secondResponse.statusCode).toBe(200);
+    expect(secondResponse.json<AuthResponse>().user.id).toBe(
+      firstSession.user.id,
+    );
+
+    const passwordLoginResponse = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      payload: { email: googleEmail, password },
+    });
+    expect(passwordLoginResponse.statusCode).toBe(401);
+  });
+
+  it('does not silently link Google to an existing password account', async () => {
+    if (!app) {
+      throw new Error('Test application was not initialized');
+    }
+    verifyGoogleIdToken.mockResolvedValue({
+      email,
+      googleSubject: `conflict-${randomUUID()}`,
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/auth/firebase',
+      payload: { idToken: 'firebase-conflict-token-'.repeat(10) },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      message:
+        'An Odo account already exists with this email. Sign in with your password.',
+    });
+  });
+
   afterAll(async () => {
     if (dataSource?.isInitialized) {
       await dataSource
         .getRepository(User)
-        .delete([{ email }, { email: managedEmail }]);
+        .delete([{ email }, { email: managedEmail }, { email: googleEmail }]);
     }
     await app?.close();
   });

@@ -24,6 +24,10 @@ import {
   changePasswordSchema,
   type ChangePasswordDto,
 } from './dto/change-password.dto.js';
+import {
+  firebaseLoginSchema,
+  type FirebaseLoginDto,
+} from './dto/firebase-login.dto.js';
 import { loginSchema, type LoginDto } from './dto/login.dto.js';
 import {
   forgotPasswordSchema,
@@ -58,6 +62,15 @@ export class AuthController {
     @Body({ schema: loginSchema }) input: LoginDto,
   ): Promise<AuthenticationResult> {
     return this.authService.login(input);
+  }
+
+  @Post('firebase')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  firebaseLogin(
+    @Body({ schema: firebaseLoginSchema }) input: FirebaseLoginDto,
+  ): Promise<AuthenticationResult> {
+    return this.authService.loginWithFirebase(input.idToken);
   }
 
   @Post('refresh-token')

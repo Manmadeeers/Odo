@@ -18,7 +18,7 @@ import {
   type EntityManager,
   type Repository,
 } from 'typeorm';
-import { User } from '../users/entities/user.entity.js';
+import { User, UserRole } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { MailService } from '../mail/mail.service.js';
 import type {
@@ -34,6 +34,11 @@ import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import { AuthSession } from './entities/auth-session.entity.js';
 import { PasswordResetToken } from './entities/password-reset-token.entity.js';
+import {
+  IdentityProvider,
+  UserIdentity,
+} from './entities/user-identity.entity.js';
+import { FirebaseTokenVerifier } from './firebase-token-verifier.service.js';
 
 @Injectable()
 export class AuthService {
@@ -51,6 +56,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly passwordHasher: PasswordHasher,
     private readonly mailService: MailService,
+    private readonly firebaseTokenVerifier: FirebaseTokenVerifier,
     configService: ConfigService,
   ) {
     this.accessTokenTtlSeconds = configService.getOrThrow<number>(
@@ -100,14 +106,17 @@ export class AuthService {
     );
     const passwordMatches = await this.passwordHasher.verify(
       input.password,
-      user?.passwordHash,
+      user?.passwordHash ?? undefined,
     );
 
     if (!user || !passwordMatches) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    if (this.passwordHasher.needsRehash(user.passwordHash)) {
+    if (
+      user.passwordHash &&
+      this.passwordHasher.needsRehash(user.passwordHash)
+    ) {
       await this.usersService.updatePasswordHash(
         user.id,
         await this.passwordHasher.hash(input.password),
@@ -115,6 +124,52 @@ export class AuthService {
     }
 
     return this.issueTokens(user);
+  }
+
+  async loginWithFirebase(idToken: string): Promise<AuthenticationResult> {
+    const verified =
+      await this.firebaseTokenVerifier.verifyGoogleIdToken(idToken);
+
+    return this.dataSource.transaction(async (manager) => {
+      const identitiesRepository = manager.getRepository(UserIdentity);
+      const existingIdentity = await identitiesRepository.findOne({
+        where: {
+          provider: IdentityProvider.GOOGLE,
+          subject: verified.googleSubject,
+        },
+        relations: { user: true },
+      });
+      if (existingIdentity) {
+        return this.issueTokens(existingIdentity.user, manager);
+      }
+
+      const usersRepository = manager.getRepository(User);
+      const existingEmail = await usersRepository.findOneBy({
+        email: verified.email,
+      });
+      if (existingEmail) {
+        throw new ConflictException(
+          'An Odo account already exists with this email. Sign in with your password.',
+        );
+      }
+
+      const user = await usersRepository.save(
+        usersRepository.create({
+          email: verified.email,
+          passwordHash: null,
+          role: UserRole.USER,
+        }),
+      );
+      await identitiesRepository.save(
+        identitiesRepository.create({
+          userId: user.id,
+          provider: IdentityProvider.GOOGLE,
+          subject: verified.googleSubject,
+        }),
+      );
+
+      return this.issueTokens(user, manager);
+    });
   }
 
   async refreshToken(refreshToken: string): Promise<RefreshTokenResult> {
@@ -183,7 +238,7 @@ export class AuthService {
         .getOneOrFail();
       const passwordMatches = await this.passwordHasher.verify(
         currentPassword,
-        user.passwordHash,
+        user.passwordHash ?? undefined,
       );
 
       if (!passwordMatches) {

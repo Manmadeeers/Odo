@@ -6,16 +6,23 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/api_exception.dart';
 import '../api/auth_api.dart';
 import 'auth_models.dart';
+import 'external_identity_provider.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController({AuthApi? api, FlutterSecureStorage? storage})
-    : api = api ?? AuthApi(),
-      _storage = storage ?? const FlutterSecureStorage();
+  AuthController({
+    AuthApi? api,
+    FlutterSecureStorage? storage,
+    ExternalIdentityProvider? externalIdentityProvider,
+  }) : api = api ?? AuthApi(),
+       _storage = storage ?? const FlutterSecureStorage(),
+       _externalIdentityProvider =
+           externalIdentityProvider ?? FirebaseGoogleIdentityProvider();
 
   static const _refreshTokenKey = 'odo.auth.refreshToken';
 
   final AuthApi api;
   final FlutterSecureStorage _storage;
+  final ExternalIdentityProvider _externalIdentityProvider;
 
   AuthSession? _session;
   Future<AuthSession>? _refreshOperation;
@@ -41,6 +48,23 @@ class AuthController extends ChangeNotifier {
     await _saveSession(await api.login(email.trim(), password));
   }
 
+  /// Returns false when the account picker is dismissed without signing in.
+  Future<bool> loginWithGoogle() async {
+    final idToken = await _externalIdentityProvider.signInWithGoogle();
+    if (idToken == null) return false;
+    try {
+      await _saveSession(await api.loginWithFirebase(idToken));
+      return true;
+    } catch (_) {
+      try {
+        await _externalIdentityProvider.signOut();
+      } catch (_) {
+        // The API error is the useful failure; provider cleanup is best effort.
+      }
+      rethrow;
+    }
+  }
+
   Future<void> logout() async {
     try {
       if (_session != null) {
@@ -49,6 +73,11 @@ class AuthController extends ChangeNotifier {
     } catch (_) {
       // Local sign-out must still succeed when the API is unavailable.
     } finally {
+      try {
+        await _externalIdentityProvider.signOut();
+      } catch (_) {
+        // Local sign-out must not depend on Firebase or Google availability.
+      }
       await _clearSession();
     }
   }
