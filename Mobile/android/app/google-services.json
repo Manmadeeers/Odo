@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "481013278124",
+    "project_id": "odo-13cef",
+    "storage_bucket": "odo-13cef.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:481013278124:android:27b3fe083f708a5e6a8609",
+        "android_client_info": {
+          "package_name": "com.odo.odo_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "481013278124-al3itf1goeqhhv2fjteomkq4bo65ob79.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.odo.odo_mobile",
+            "certificate_hash": "8f1f0535f4bbd24dd9de79db86e9b4c7f2283056"
+          }
+        },
+        {
+          "client_id": "481013278124-mr408k2pqgls790pu804cmiqkou9utf6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.odo.odo_mobile",
+            "certificate_hash": "be7e51fe9646f696d18d0c1efa00f44414c02815"
+          }
+        },
+        {
+          "client_id": "481013278124-rdl925294e2132578o047ntmr5p7cfng.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBM_2o0B3rqksQeZfIN86jU_uItA7hsW_c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "481013278124-rdl925294e2132578o047ntmr5p7cfng.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

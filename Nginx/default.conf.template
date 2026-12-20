@@ -1,6 +1,6 @@
 map $uri $sensitive_auth_limit_key {
     default "";
-    ~^/api/auth/(?:login|register|forgot-password|reset-password|change-password)$ $binary_remote_addr;
+    ~^/api/auth/(?:login|firebase|register|forgot-password|reset-password|change-password)$ $binary_remote_addr;
 }
 
 # Nginx absorbs bursts and excessive concurrency at the edge. NestJS remains

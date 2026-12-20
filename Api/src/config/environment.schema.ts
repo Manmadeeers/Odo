@@ -31,6 +31,7 @@ export const environmentSchema = z
     MAIL_FROM: z.string().min(1).default('Odo <noreply@odo.local>'),
     PASSWORD_RESET_URL: z.url().default('http://localhost:5173/reset-password'),
     PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
+    FIREBASE_PROJECT_ID: z.string().trim().min(1).default('odo-13cef'),
     AUTH_CLEANUP_INTERVAL_MINUTES: z.coerce
       .number()
       .int()

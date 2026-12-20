@@ -123,6 +123,16 @@ const _russian = <String, String>{
   'Forgot password?': 'Забыли пароль?',
   'Sign in': 'Войти',
   'Signing in…': 'Выполняется вход…',
+  'OR': 'ИЛИ',
+  'Continue with Google': 'Продолжить с Google',
+  'Google did not return a valid sign-in token. Please try again.':
+      'Google не вернул корректный токен. Повторите попытку.',
+  'Firebase could not complete Google sign-in. Please try again.':
+      'Firebase не смог завершить вход через Google. Повторите попытку.',
+  'Google sign-in is unavailable right now. Please try again.':
+      'Вход через Google сейчас недоступен. Повторите попытку.',
+  'An Odo account already exists with this email. Sign in with your password.':
+      'Аккаунт Odo с этой почтой уже существует. Войдите с паролем.',
   'Join the ride': 'Присоединяйтесь',
   'Create your account': 'Создайте аккаунт',
   'Start building a record of every road, route, and milestone.':

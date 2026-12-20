@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { AuthSession } from '../../auth/entities/auth-session.entity.js';
+import { UserIdentity } from '../../auth/entities/user-identity.entity.js';
 import { SavedRoute } from '../../routing/entities/saved-route.entity.js';
 import { TrackedActivity } from '../../activities/entities/tracked-activity.entity.js';
 import { Territory } from '../../territories/entities/territory.entity.js';
@@ -31,9 +32,10 @@ export class User {
     name: 'password_hash',
     type: 'varchar',
     length: 255,
+    nullable: true,
     select: false,
   })
-  passwordHash!: string;
+  passwordHash!: string | null;
 
   @Column({
     type: 'enum',
@@ -60,6 +62,9 @@ export class User {
 
   @OneToMany(() => AuthSession, (session) => session.user)
   sessions!: Relation<AuthSession[]>;
+
+  @OneToMany(() => UserIdentity, (identity) => identity.user)
+  identities!: Relation<UserIdentity[]>;
 
   @OneToMany(() => SavedRoute, (route) => route.user)
   savedRoutes!: Relation<SavedRoute[]>;
