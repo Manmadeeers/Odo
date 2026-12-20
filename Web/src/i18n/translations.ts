@@ -40,6 +40,19 @@ const en = {
   'error.ownRole': 'Admins cannot change their own role',
   'error.ownAccount': 'Admins cannot delete their own account',
   'error.territoryColorUsed': 'That territory color is already in use',
+  'error.googlePopupBlocked':
+    'Google sign-in popup was blocked. Allow pop-ups and try again.',
+  'error.googleUnauthorizedDomain':
+    'This domain is not authorized for Google sign-in.',
+  'error.googleUnavailable':
+    'Google sign-in is unavailable right now. Please try again.',
+  'error.googleFirebaseFailed':
+    'Firebase could not complete Google sign-in. Please try again.',
+  'error.googleInvalidToken': 'Google returned an invalid or expired sign-in.',
+  'error.googleServerNotConfigured':
+    'Google sign-in is not configured on the Odo server.',
+  'error.googleAccountConflict':
+    'An Odo account already exists with this email. Sign in with your password.',
   'api.registrationSuccess':
     'Registration successful. You can now sign in',
   'api.resetSent':
@@ -61,6 +74,9 @@ const en = {
   'login.forgot': 'Forgot password?',
   'login.signIn': 'Sign in',
   'login.signingIn': 'Signing in…',
+  'login.google': 'Continue with Google',
+  'login.googleSigningIn': 'Connecting to Google…',
+  'login.or': 'or',
   'register.eyebrow': 'Join the ride',
   'register.title': 'Create your account',
   'register.description':
@@ -326,6 +342,20 @@ const ru: Record<TranslationKey, string> = {
   'error.ownRole': 'Администратор не может изменить собственную роль',
   'error.ownAccount': 'Администратор не может удалить собственный аккаунт',
   'error.territoryColorUsed': 'Этот цвет территории уже используется',
+  'error.googlePopupBlocked':
+    'Всплывающее окно Google заблокировано. Разрешите всплывающие окна и повторите попытку.',
+  'error.googleUnauthorizedDomain':
+    'Этот домен не разрешён для входа через Google.',
+  'error.googleUnavailable':
+    'Вход через Google сейчас недоступен. Повторите попытку.',
+  'error.googleFirebaseFailed':
+    'Firebase не смог завершить вход через Google. Повторите попытку.',
+  'error.googleInvalidToken':
+    'Google вернул недействительные или устаревшие данные входа.',
+  'error.googleServerNotConfigured':
+    'Вход через Google не настроен на сервере Odo.',
+  'error.googleAccountConflict':
+    'Аккаунт Odo с этой почтой уже существует. Войдите с паролем.',
   'api.registrationSuccess':
     'Регистрация завершена. Теперь вы можете войти',
   'api.resetSent':
@@ -347,6 +377,9 @@ const ru: Record<TranslationKey, string> = {
   'login.forgot': 'Забыли пароль?',
   'login.signIn': 'Войти',
   'login.signingIn': 'Входим…',
+  'login.google': 'Продолжить с Google',
+  'login.googleSigningIn': 'Подключаемся к Google…',
+  'login.or': 'или',
   'register.eyebrow': 'Присоединяйтесь',
   'register.title': 'Создайте аккаунт',
   'register.description':

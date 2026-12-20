@@ -317,6 +317,52 @@
   background: var(--surface);
 }
 
+.button-google {
+  width: 100%;
+  gap: 0.7rem;
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.button-google:hover:not(:disabled) {
+  border-color: var(--field-hover);
+  background: var(--disabled-bg);
+}
+
+.google-mark {
+  display: grid;
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: #4285f4;
+  background: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
+  place-items: center;
+}
+
+.auth-divider {
+  display: flex;
+  margin: 1.25rem 0 0;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  background: var(--line);
+  content: '';
+  flex: 1;
+}
+
 .form-link-row {
   display: flex;
   margin-top: -0.2rem;

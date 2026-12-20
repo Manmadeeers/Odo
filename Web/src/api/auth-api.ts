@@ -43,6 +43,10 @@ export const authApi = {
     return post<AuthSession>('/auth/login', { email, password })
   },
 
+  loginWithFirebase(idToken: string) {
+    return post<AuthSession>('/auth/firebase', { idToken })
+  },
+
   refresh(refreshToken: string) {
     return post<AuthSession>('/auth/refresh-token', { refreshToken })
   },
