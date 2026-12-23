@@ -1,6 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:odo_mobile/i18n/locale_controller.dart';
 import 'package:odo_mobile/profile/profile_formatters.dart';
 import 'package:odo_mobile/routing/routing_models.dart';
+import 'package:odo_mobile/screens/profile_routes_view.dart';
+import 'package:odo_mobile/theme/odo_theme.dart';
 
 void main() {
   group('profile formatters', () {
@@ -37,5 +41,66 @@ void main() {
     expect(route.sharedAt, DateTime.utc(2026, 12, 2, 9));
     expect(route.status, SavedRouteStatus.completed);
     expect(route.completedAt, DateTime.utc(2026, 12, 2, 10));
+  });
+
+  testWidgets('opens planned and completed profile routes on tap', (
+    tester,
+  ) async {
+    final openedRouteIds = <String>[];
+    final routes = [
+      SavedRoute(
+        id: 'planned-route',
+        name: 'Planned route',
+        distanceMeters: 5000,
+        durationSeconds: 1200,
+        waypointCount: 2,
+        createdAt: DateTime.utc(2026, 12, 1),
+        status: SavedRouteStatus.planned,
+        completedAt: null,
+        isShared: false,
+        sharedAt: null,
+      ),
+      SavedRoute(
+        id: 'completed-route',
+        name: 'Completed route',
+        distanceMeters: 7000,
+        durationSeconds: 1800,
+        waypointCount: 3,
+        createdAt: DateTime.utc(2026, 12, 2),
+        status: SavedRouteStatus.completed,
+        completedAt: DateTime.utc(2026, 12, 3),
+        isShared: false,
+        sharedAt: null,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      LocaleControllerScope(
+        controller: LocaleController(),
+        child: MaterialApp(
+          theme: buildOdoLightTheme(),
+          home: Scaffold(
+            body: ProfileRoutesView(
+              routes: routes,
+              isLoading: false,
+              error: null,
+              activeRouteId: null,
+              onRefresh: () async {},
+              onRetry: () {},
+              onDelete: (_) {},
+              onOpen: (route) => openedRouteIds.add(route.id),
+              onToggleSharing: (_) {},
+              onExport: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Planned route'));
+    await tester.ensureVisible(find.text('Completed route'));
+    await tester.tap(find.text('Completed route'));
+
+    expect(openedRouteIds, ['planned-route', 'completed-route']);
   });
 }

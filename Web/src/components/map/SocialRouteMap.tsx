@@ -31,9 +31,15 @@ function RouteFitter({ coordinates }: { coordinates: RouteLocation[] }) {
 export function SocialRouteMap({
   encodedPolylines,
   routeName,
+  ariaLabel,
+  className = 'social-route-visual',
+  interactive = false,
 }: {
   encodedPolylines: string[]
   routeName: string
+  ariaLabel?: string
+  className?: string
+  interactive?: boolean
 }) {
   const { t } = useLocale()
   const segments = useMemo(
@@ -46,21 +52,21 @@ export function SocialRouteMap({
 
   return (
     <div
-      className="social-route-visual"
-      role="img"
-      aria-label={t('social.mapPreview', { name: routeName })}
+      className={className}
+      role={interactive ? 'region' : 'img'}
+      aria-label={ariaLabel ?? t('social.mapPreview', { name: routeName })}
     >
       <MapContainer
         className="social-route-map"
         center={[53.9006, 27.559]}
         zoom={12}
-        zoomControl={false}
-        dragging={false}
-        scrollWheelZoom={false}
-        doubleClickZoom={false}
-        boxZoom={false}
-        keyboard={false}
-        touchZoom={false}
+        zoomControl={interactive}
+        dragging={interactive}
+        scrollWheelZoom={interactive}
+        doubleClickZoom={interactive}
+        boxZoom={interactive}
+        keyboard={interactive}
+        touchZoom={interactive}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -71,9 +77,10 @@ export function SocialRouteMap({
         {segments.map((segment, index) => (
           <Polyline
             key={`${encodedPolylines[index]}-${index}`}
-            positions={segment.map(
-              ({ lat, lon }): [number, number] => [lat, lon],
-            )}
+            positions={segment.map(({ lat, lon }): [number, number] => [
+              lat,
+              lon,
+            ])}
             pathOptions={{ color: '#23653d', opacity: 0.95, weight: 5 }}
           />
         ))}

@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { routingApi, type SavedRoute } from '../api/routing-api'
+import {
+  routingApi,
+  type SavedRoute,
+  type SavedRouteDetail,
+} from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AccountTabs } from '../components/account/AccountTabs'
 import { ProfileHeader } from '../components/account/ProfileHeader'
 import { AppHeader } from '../components/app/AppHeader'
+import { SocialRouteMap } from '../components/map/SocialRouteMap'
 import { FormStatus } from '../components/ui/FormStatus'
 import { getErrorMessage } from '../lib/forms'
 import { formatDistance, formatDuration } from '../lib/route-formatters'
 import { useLocale } from '../i18n/useLocale'
+
+interface RoutePreviewState {
+  route: SavedRoute
+  detail: SavedRouteDetail | null
+  error: string | null
+}
 
 export function AccountPage() {
   const { runAuthenticated } = useAuth()
@@ -18,6 +29,9 @@ export function AccountPage() {
   const [status, setStatus] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [activeRouteId, setActiveRouteId] = useState<string | null>(null)
+  const [routePreview, setRoutePreview] = useState<RoutePreviewState | null>(
+    null,
+  )
 
   const loadRoutes = useCallback(async () => {
     setIsLoading(true)
@@ -39,6 +53,34 @@ export function AccountPage() {
     const timeout = window.setTimeout(() => void loadRoutes(), 0)
     return () => window.clearTimeout(timeout)
   }, [loadRoutes])
+
+  useEffect(() => {
+    if (!routePreview) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRoutePreview(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [routePreview])
+
+  async function openRoutePreview(route: SavedRoute) {
+    setRoutePreview({ route, detail: null, error: null })
+    try {
+      const detail = await runAuthenticated((accessToken) =>
+        routingApi.getSaved(accessToken, route.id),
+      )
+      setRoutePreview((current) =>
+        current?.route.id === route.id ? { ...current, detail } : current,
+      )
+    } catch (previewError: unknown) {
+      const message = localizeMessage(getErrorMessage(previewError))
+      setRoutePreview((current) =>
+        current?.route.id === route.id
+          ? { ...current, error: message }
+          : current,
+      )
+    }
+  }
 
   async function downloadRoute(route: SavedRoute) {
     setActiveRouteId(route.id)
@@ -180,6 +222,14 @@ export function AccountPage() {
                 const isBusy = activeRouteId === route.id
                 return (
                   <article className="saved-route-card" key={route.id}>
+                    <button
+                      className="saved-route-open-button"
+                      type="button"
+                      disabled={isBusy}
+                      aria-label={t('account.viewOnMap', { name: route.name })}
+                      title={t('account.viewOnMap', { name: route.name })}
+                      onClick={() => void openRoutePreview(route)}
+                    />
                     <div className="saved-route-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24">
                         <circle cx="6" cy="18" r="3" />
@@ -291,6 +341,75 @@ export function AccountPage() {
           )}
         </section>
       </div>
+
+      {routePreview && (
+        <div
+          className="route-preview-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setRoutePreview(null)
+          }}
+        >
+          <section
+            className="route-preview-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="route-preview-title"
+          >
+            <header className="route-preview-header">
+              <div>
+                <span
+                  className={`saved-route-status ${routePreview.route.status}`}
+                >
+                  {t(
+                    routePreview.route.status === 'completed'
+                      ? 'account.completed'
+                      : 'account.planned',
+                  )}
+                </span>
+                <h2 id="route-preview-title">{routePreview.route.name}</h2>
+              </div>
+              <button
+                className="route-preview-close"
+                type="button"
+                autoFocus
+                aria-label={t('account.closeMap')}
+                onClick={() => setRoutePreview(null)}
+              >
+                ×
+              </button>
+            </header>
+
+            {routePreview.detail ? (
+              <SocialRouteMap
+                className="saved-route-preview-map"
+                encodedPolylines={routePreview.detail.encodedPolylines}
+                routeName={routePreview.route.name}
+                ariaLabel={t('account.mapPreview', {
+                  name: routePreview.route.name,
+                })}
+                interactive
+              />
+            ) : routePreview.error ? (
+              <div className="route-preview-state">
+                <FormStatus tone="error">{routePreview.error}</FormStatus>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => void openRoutePreview(routePreview.route)}
+                >
+                  {t('account.tryAgain')}
+                </button>
+              </div>
+            ) : (
+              <div className="route-preview-state" role="status">
+                <span className="spinner" aria-hidden="true" />
+                {t('account.loadingMap')}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </main>
   )
 }

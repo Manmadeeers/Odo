@@ -261,6 +261,8 @@ const _russian = <String, String>{
   'Routes saved from the planner live here.':
       'Здесь находятся маршруты, сохранённые в планировщике.',
   'Delete route': 'Удалить маршрут',
+  'View “{name}” on the map': 'Показать маршрут «{name}» на карте',
+  'Open map': 'Открыть карту',
   'Saved {date}': 'Сохранён {date}',
   'Completed {date}': 'Завершён {date}',
   'DISTANCE': 'РАССТОЯНИЕ',

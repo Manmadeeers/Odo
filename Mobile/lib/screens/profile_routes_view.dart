@@ -15,6 +15,7 @@ class ProfileRoutesView extends StatelessWidget {
     required this.onRefresh,
     required this.onRetry,
     required this.onDelete,
+    required this.onOpen,
     required this.onToggleSharing,
     required this.onExport,
   });
@@ -26,6 +27,7 @@ class ProfileRoutesView extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
   final ValueChanged<SavedRoute> onDelete;
+  final ValueChanged<SavedRoute> onOpen;
   final ValueChanged<SavedRoute> onToggleSharing;
   final ValueChanged<SavedRoute> onExport;
 
@@ -82,6 +84,7 @@ class ProfileRoutesView extends StatelessWidget {
               route: route,
               isBusy: activeRouteId == route.id,
               onDelete: () => onDelete(route),
+              onOpen: () => onOpen(route),
               onToggleSharing: () => onToggleSharing(route),
               onExport: () => onExport(route),
             ),
@@ -98,6 +101,7 @@ class _SavedRouteCard extends StatelessWidget {
     required this.route,
     required this.isBusy,
     required this.onDelete,
+    required this.onOpen,
     required this.onToggleSharing,
     required this.onExport,
   });
@@ -105,6 +109,7 @@ class _SavedRouteCard extends StatelessWidget {
   final SavedRoute route;
   final bool isBusy;
   final VoidCallback onDelete;
+  final VoidCallback onOpen;
   final VoidCallback onToggleSharing;
   final VoidCallback onExport;
 
@@ -112,140 +117,162 @@ class _SavedRouteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final russian = context.appLocale == AppLocale.ru;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: theme.colorScheme.outline),
+    return Semantics(
+      button: true,
+      label: context.tr('View “{name}” on the map', {'name': route.name}),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: theme.isDark
-                ? Colors.black.withValues(alpha: 0.24)
-                : const Color(0x0A1B3423),
-            blurRadius: 22,
-            offset: Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: theme.odoSuccessContainer,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  Icons.directions_bike_rounded,
-                  color: theme.odoSuccess,
-                ),
+        onTap: isBusy ? null : onOpen,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border.all(color: theme.colorScheme.outline),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: theme.isDark
+                    ? Colors.black.withValues(alpha: 0.24)
+                    : const Color(0x0A1B3423),
+                blurRadius: 22,
+                offset: Offset(0, 10),
               ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      route.name,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: theme.odoSuccessContainer,
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    child: Icon(
+                      Icons.directions_bike_rounded,
+                      color: theme.odoSuccess,
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _RouteStatusBadge(status: route.status),
                         Text(
-                          route.completedAt == null
-                              ? context.tr('Saved {date}', {
-                                  'date': formatSavedDate(
-                                    route.createdAt,
-                                    russian: context.appLocale == AppLocale.ru,
-                                  ),
-                                })
-                              : context.tr('Completed {date}', {
-                                  'date': formatSavedDate(
-                                    route.completedAt!,
-                                    russian: context.appLocale == AppLocale.ru,
-                                  ),
-                                }),
+                          route.name,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _RouteStatusBadge(status: route.status),
+                            Text(
+                              route.completedAt == null
+                                  ? context.tr('Saved {date}', {
+                                      'date': formatSavedDate(
+                                        route.createdAt,
+                                        russian:
+                                            context.appLocale == AppLocale.ru,
+                                      ),
+                                    })
+                                  : context.tr('Completed {date}', {
+                                      'date': formatSavedDate(
+                                        route.completedAt!,
+                                        russian:
+                                            context.appLocale == AppLocale.ru,
+                                      ),
+                                    }),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    Icons.map_outlined,
+                    color: theme.odoSuccess,
+                    semanticLabel: context.tr('Open map'),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('Delete route'),
+                    color: OdoColors.danger,
+                    onPressed: isBusy ? null : onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: context.tr('Delete route'),
-                color: OdoColors.danger,
-                onPressed: isBusy ? null : onDelete,
-                icon: const Icon(Icons.delete_outline_rounded),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _RouteMetric(
+                    label: context.tr('DISTANCE'),
+                    value: formatDistance(
+                      route.distanceMeters,
+                      russian: russian,
+                    ),
+                  ),
+                  _RouteMetric(
+                    label: context.tr('RIDE TIME'),
+                    value: formatDuration(
+                      route.durationSeconds,
+                      russian: russian,
+                    ),
+                  ),
+                  _RouteMetric(
+                    label: context.tr('POINTS'),
+                    value: '${route.waypointCount}',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: isBusy ? null : onToggleSharing,
+                      icon: Icon(
+                        route.isShared
+                            ? Icons.public_rounded
+                            : Icons.share_outlined,
+                        size: 19,
+                      ),
+                      label: Text(
+                        route.isShared
+                            ? context.tr('Shared')
+                            : context.tr('Share'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: isBusy ? null : onExport,
+                      icon: isBusy
+                          ? const SizedBox.square(
+                              dimension: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.ios_share_rounded, size: 19),
+                      label: Text(
+                        isBusy
+                            ? context.tr('Preparing…')
+                            : context.tr('Export GPX'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _RouteMetric(
-                label: context.tr('DISTANCE'),
-                value: formatDistance(route.distanceMeters, russian: russian),
-              ),
-              _RouteMetric(
-                label: context.tr('RIDE TIME'),
-                value: formatDuration(route.durationSeconds, russian: russian),
-              ),
-              _RouteMetric(
-                label: context.tr('POINTS'),
-                value: '${route.waypointCount}',
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: isBusy ? null : onToggleSharing,
-                  icon: Icon(
-                    route.isShared
-                        ? Icons.public_rounded
-                        : Icons.share_outlined,
-                    size: 19,
-                  ),
-                  label: Text(
-                    route.isShared ? context.tr('Shared') : context.tr('Share'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: isBusy ? null : onExport,
-                  icon: isBusy
-                      ? const SizedBox.square(
-                          dimension: 17,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.ios_share_rounded, size: 19),
-                  label: Text(
-                    isBusy
-                        ? context.tr('Preparing…')
-                        : context.tr('Export GPX'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
