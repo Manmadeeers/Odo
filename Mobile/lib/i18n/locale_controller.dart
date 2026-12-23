@@ -209,6 +209,29 @@ const _russian = <String, String>{
   'Ride': 'Поездка',
   'Profile': 'Профиль',
   'My routes': 'Мои маршруты',
+  'Create route': 'Создать маршрут',
+  'Route points: {count}/25': 'Точки маршрута: {count}/25',
+  'Tap the map to add route points in order.':
+      'Нажимайте на карту, чтобы добавить точки маршрута по порядку.',
+  'Undo last point': 'Отменить последнюю точку',
+  'Clear points': 'Очистить точки',
+  'Route preference': 'Тип маршрута',
+  'Fastest': 'Самый быстрый',
+  'Bike-oriented': 'Велосипедный',
+  'Hybrid': 'Гибридный',
+  'Generate route': 'Построить маршрут',
+  'Generating route…': 'Строим маршрут…',
+  'Save route': 'Сохранить маршрут',
+  'Route name': 'Название маршрута',
+  'Enter a route name': 'Введите название маршрута',
+  'Share in Social': 'Опубликовать в Сообществе',
+  'Other Odo users can view and download this route.':
+      'Другие пользователи Odo смогут увидеть и скачать этот маршрут.',
+  'Route saved to your profile.': 'Маршрут сохранён в вашем профиле.',
+  'Route saved and shared in Social.':
+      'Маршрут сохранён и опубликован в Сообществе.',
+  'Route saved. Sharing could not be confirmed. Check My routes.':
+      'Маршрут сохранён. Не удалось подтвердить публикацию. Проверьте раздел «Мои маршруты».',
   'Statistics': 'Статистика',
   'Security': 'Безопасность',
   'Sign out': 'Выйти',
@@ -306,8 +329,8 @@ const _russian = <String, String>{
   'Start this route': 'Начать маршрут',
   'Clear planned route': 'Убрать маршрут',
   'Choose a saved route': 'Выберите сохранённый маршрут',
-  'Create and save a route in the Odo web planner first.':
-      'Сначала создайте и сохраните маршрут в веб-планировщике Odo.',
+  'Create a route with the plus button first.':
+      'Сначала создайте маршрут с помощью кнопки «+».',
   'Routing you to the start of “{name}”.':
       'Строим путь к началу маршрута «{name}».',
   'The ride could not be started. Please try again.':

@@ -1,3 +1,5 @@
+enum RouteProfile { fastest, bike, hybrid }
+
 class RoutePoint {
   const RoutePoint({required this.latitude, required this.longitude});
 

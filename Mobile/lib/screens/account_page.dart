@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,6 +20,7 @@ import 'profile_details_view.dart';
 import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
 import 'ride_home_view.dart';
+import 'route_planner_page.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.authController, this.routingApi});
@@ -136,6 +138,41 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _rideHomeKey.currentState?.previewRoute(route);
     });
+  }
+
+  Future<void> _createRoute() async {
+    final result = await Navigator.of(context).push<RouteCreationResult>(
+      MaterialPageRoute(
+        builder: (_) => RoutePlannerPage(
+          authController: widget.authController,
+          routingApi: _routingApi,
+          initialCenter:
+              _rideHomeKey.currentState?.plannerCenter ??
+              const LatLng(53.9006, 27.5590),
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _routeLoadOperation;
+    if (!mounted) return;
+    setState(() {
+      _routes = [
+        result.route,
+        ..._routes.where((route) => route.id != result.route.id),
+      ];
+      _loadError = null;
+      _sectionIndex = 2;
+    });
+    _showMessage(
+      context.tr(
+        result.sharingFailed
+            ? 'Route saved. Sharing could not be confirmed. Check My routes.'
+            : result.route.isShared
+            ? 'Route saved and shared in Social.'
+            : 'Route saved to your profile.',
+      ),
+    );
+    unawaited(_refreshRoutes());
   }
 
   Future<void> _deleteRoute(SavedRoute route) async {
@@ -313,6 +350,44 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         : initialSource.substring(0, 1).toUpperCase();
 
     return Scaffold(
+      drawer: NavigationDrawer(
+        selectedIndex: _sectionIndex,
+        onDestinationSelected: (index) {
+          Navigator.pop(context);
+          _selectSection(index);
+        },
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(28, 24, 16, 20),
+            child: Align(alignment: Alignment.centerLeft, child: OdoBrand()),
+          ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.map_outlined),
+            selectedIcon: const Icon(Icons.map_rounded),
+            label: Text(context.tr('Ride')),
+          ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: Text(context.tr('Profile')),
+          ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.route_outlined),
+            selectedIcon: const Icon(Icons.route_rounded),
+            label: Text(context.tr('My routes')),
+          ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.bar_chart_outlined),
+            selectedIcon: const Icon(Icons.bar_chart_rounded),
+            label: Text(context.tr('Statistics')),
+          ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.shield_outlined),
+            selectedIcon: const Icon(Icons.shield_rounded),
+            label: Text(context.tr('Security')),
+          ),
+        ],
+      ),
       appBar: AppBar(
         titleSpacing: 20,
         title: const OdoBrand(),
@@ -433,36 +508,23 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _sectionIndex,
-        onDestinationSelected: _selectSection,
-        destinations: [
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map_rounded),
-            label: context.tr('Ride'),
+      bottomNavigationBar: BottomAppBar(
+        height: 66,
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Center(
+          child: IconButton.filled(
+            key: const Key('create-route-button'),
+            tooltip: context.tr('Create route'),
+            iconSize: 32,
+            style: IconButton.styleFrom(
+              backgroundColor: OdoColors.lime,
+              foregroundColor: OdoColors.forestDeep,
+              minimumSize: const Size.square(52),
+            ),
+            onPressed: _createRoute,
+            icon: const Icon(Icons.add_rounded),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: context.tr('Profile'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.route_outlined),
-            selectedIcon: Icon(Icons.route_rounded),
-            label: context.tr('My routes'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart_rounded),
-            label: context.tr('Statistics'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield_rounded),
-            label: context.tr('Security'),
-          ),
-        ],
+        ),
       ),
     );
   }
