@@ -21,10 +21,16 @@ class LocationService {
   Future<TrackedPoint> current() async {
     await _ensurePermission();
     final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        timeLimit: Duration(seconds: 15),
-      ),
+      locationSettings: defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(
+              accuracy: LocationAccuracy.bestForNavigation,
+              timeLimit: const Duration(seconds: 15),
+              maxUpdateAge: Duration.zero,
+            )
+          : const LocationSettings(
+              accuracy: LocationAccuracy.bestForNavigation,
+              timeLimit: Duration(seconds: 15),
+            ),
     );
     return _toPoint(position);
   }
@@ -69,8 +75,9 @@ class LocationService {
       case TargetPlatform.android:
         return AndroidSettings(
           accuracy: LocationAccuracy.bestForNavigation,
-          distanceFilter: 5,
-          intervalDuration: const Duration(seconds: 5),
+          distanceFilter: 0,
+          intervalDuration: const Duration(seconds: 3),
+          maxUpdateAge: Duration.zero,
           foregroundNotificationConfig: const ForegroundNotificationConfig(
             notificationTitle: 'Odo is tracking your ride',
             notificationText:
@@ -84,14 +91,14 @@ class LocationService {
         return AppleSettings(
           accuracy: LocationAccuracy.bestForNavigation,
           activityType: ActivityType.fitness,
-          distanceFilter: 5,
+          distanceFilter: 0,
           pauseLocationUpdatesAutomatically: false,
           showBackgroundLocationIndicator: true,
         );
       default:
         return const LocationSettings(
           accuracy: LocationAccuracy.bestForNavigation,
-          distanceFilter: 5,
+          distanceFilter: 0,
         );
     }
   }

@@ -61,6 +61,8 @@ class _RideHomeViewState extends State<RideHomeView>
   static const _routeStartRadiusMeters = 50.0;
   static const _territoryLoopRadiusMeters = 75.0;
   static const _territoryMinimumDistanceMeters = 300.0;
+  static const _locationUpdateTimeout = Duration(seconds: 20);
+  static const _locationRetryDelay = Duration(seconds: 3);
 
   final _mapController = MapController();
   late final _activitiesApi = widget.activitiesApi ?? ActivitiesApi();
@@ -69,6 +71,9 @@ class _RideHomeViewState extends State<RideHomeView>
   late final _store = ActivityStore(userId: widget.authController.user!.id);
 
   StreamSubscription<TrackedPoint>? _positionSubscription;
+  Timer? _locationRetry;
+  int _locationGeneration = 0;
+  bool _locationStreamStalled = false;
   StreamSubscription<double>? _headingSubscription;
   Timer? _clock;
   final ValueNotifier<double?> _displayHeading = ValueNotifier(null);
@@ -109,8 +114,15 @@ class _RideHomeViewState extends State<RideHomeView>
       if (route != null) await _restoreDraftRoute(route, draft!);
     }
     if (draft?.status == RideStatus.recording) {
-      await _resumeLocationStream(addInitialPoint: false);
       _startClock();
+      try {
+        await _resumeLocationStream(addInitialPoint: true);
+      } on LocationTrackingException {
+        _locationStreamStalled = true;
+        _scheduleLocationRetry();
+      } on Object {
+        _locationStreamLost();
+      }
     } else {
       await _locateUser(moveMap: true);
     }
@@ -141,6 +153,9 @@ class _RideHomeViewState extends State<RideHomeView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _isAppResumed = state == AppLifecycleState.resumed;
     _syncHeadingSubscription();
+    if (_isAppResumed && _locationStreamStalled) {
+      _scheduleLocationRetry();
+    }
   }
 
   void _syncHeadingSubscription() {
@@ -230,9 +245,10 @@ class _RideHomeViewState extends State<RideHomeView>
   }
 
   Future<void> _resumeLocationStream({required bool addInitialPoint}) async {
+    final generation = await _stopLocationStream();
     try {
       final point = await _locationService.current();
-      if (!mounted) return;
+      if (!mounted || generation != _locationGeneration) return;
       setState(() {
         _currentPoint = point;
         _locationMessage = null;
@@ -240,20 +256,9 @@ class _RideHomeViewState extends State<RideHomeView>
       });
       _updateDisplayHeading(point);
       if (addInitialPoint) await _acceptPoint(point);
-      await _positionSubscription?.cancel();
-      _positionSubscription = _locationService.watch().listen(
-        _acceptPoint,
-        onError: (Object _) {
-          if (mounted) {
-            setState(() {
-              _locationMessage = context.tr(
-                'GPS signal was lost. Odo will continue when it returns.',
-              );
-              _locationSettingsTarget = null;
-            });
-          }
-        },
-      );
+      if (mounted && generation == _locationGeneration) {
+        _watchLocationStream();
+      }
     } on LocationTrackingException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -264,22 +269,97 @@ class _RideHomeViewState extends State<RideHomeView>
     }
   }
 
+  bool get _isRecording =>
+      mounted && _draft?.status == RideStatus.recording && !_isFinishing;
+
+  void _watchLocationStream() {
+    if (!_isRecording) return;
+    try {
+      _positionSubscription = _locationService
+          .watch()
+          .where(
+            (point) =>
+                DateTime.now().difference(point.recordedAt).abs() <=
+                _locationUpdateTimeout,
+          )
+          .timeout(_locationUpdateTimeout)
+          .listen(
+            (point) {
+              _locationRetry?.cancel();
+              _locationRetry = null;
+              _locationStreamStalled = false;
+              unawaited(_acceptPoint(point));
+            },
+            onError: (Object _) => _locationStreamLost(),
+            onDone: _locationStreamLost,
+          );
+    } on Object {
+      _locationStreamLost();
+    }
+  }
+
+  void _locationStreamLost() {
+    if (!_isRecording) return;
+    _locationStreamStalled = true;
+    setState(() {
+      _locationMessage = context.tr(
+        'GPS signal was lost. Odo will continue when it returns.',
+      );
+      _locationSettingsTarget = null;
+    });
+    _scheduleLocationRetry();
+  }
+
+  void _scheduleLocationRetry() {
+    if (!_isRecording || !_isAppResumed || _locationRetry != null) return;
+    _locationRetry = Timer(_locationRetryDelay, () async {
+      _locationRetry = null;
+      if (!_isRecording || !_isAppResumed) return;
+      final generation = await _stopLocationStream();
+      if (!_isRecording || generation != _locationGeneration) return;
+      if (_isAppResumed) {
+        _watchLocationStream();
+      } else {
+        _locationStreamStalled = true;
+      }
+    });
+  }
+
+  Future<int> _stopLocationStream() async {
+    final generation = ++_locationGeneration;
+    _locationRetry?.cancel();
+    _locationRetry = null;
+    _locationStreamStalled = false;
+    final subscription = _positionSubscription;
+    _positionSubscription = null;
+    await subscription?.cancel();
+    return generation;
+  }
+
   Future<void> _acceptPoint(TrackedPoint point) async {
     if (!mounted) return;
-    setState(() => _currentPoint = point);
+    final accurate = point.accuracyMeters <= _maxFinishPointAccuracyMeters;
+    setState(() {
+      _currentPoint = point;
+      _locationMessage = accurate
+          ? null
+          : context.tr('GPS accuracy is too low. Waiting for a better signal.');
+      _locationSettingsTarget = null;
+    });
     _updateDisplayHeading(point);
     final draft = _draft;
     if (draft == null || draft.status != RideStatus.recording) return;
-    if (point.accuracyMeters > 50 && draft.points.isNotEmpty) return;
+    if (!accurate) return;
 
     final previous = draft.points.isEmpty ? null : draft.points.last;
     if (previous != null) {
       final distance = distanceBetween(previous, point);
-      final elapsed = point.recordedAt
-          .difference(previous.recordedAt)
-          .inSeconds;
+      final elapsed =
+          point.recordedAt.difference(previous.recordedAt).inMilliseconds /
+          1000;
+      if (elapsed <= 0) return;
       if (distance < 3 && elapsed < 20) return;
-      if (elapsed > 0 && distance / elapsed > 40) return;
+      if (distance / elapsed > 40) return;
     }
 
     final updated = draft.addPoint(point);
@@ -408,8 +488,7 @@ class _RideHomeViewState extends State<RideHomeView>
   Future<void> _pauseRide() async {
     final draft = _draft;
     if (draft == null) return;
-    await _positionSubscription?.cancel();
-    _positionSubscription = null;
+    await _stopLocationStream();
     _clock?.cancel();
     final updated = draft.pause(DateTime.now());
     setState(() => _draft = updated);
@@ -478,8 +557,7 @@ class _RideHomeViewState extends State<RideHomeView>
     if (confirmed != true || !mounted) return;
 
     setState(() => _isFinishing = true);
-    await _positionSubscription?.cancel();
-    _positionSubscription = null;
+    await _stopLocationStream();
     _clock?.cancel();
 
     final finalPoint = await _captureFinishPoint();
@@ -713,8 +791,7 @@ class _RideHomeViewState extends State<RideHomeView>
       ),
     );
     if (confirmed != true) return;
-    await _positionSubscription?.cancel();
-    _positionSubscription = null;
+    await _stopLocationStream();
     _clock?.cancel();
     await _store.clearActive();
     if (mounted) setState(() => _draft = null);
@@ -901,7 +978,7 @@ class _RideHomeViewState extends State<RideHomeView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _positionSubscription?.cancel();
+    unawaited(_stopLocationStream());
     _headingSubscription?.cancel();
     _clock?.cancel();
     _displayHeading.dispose();
