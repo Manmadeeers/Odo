@@ -1,4 +1,8 @@
-import type { CyclingLevel, UserRole } from './entities/user.entity.js';
+import type {
+  BikeType,
+  CyclingLevel,
+  UserRole,
+} from './entities/user.entity.js';
 
 export interface UserProfile {
   id: string;
@@ -6,6 +10,7 @@ export interface UserProfile {
   role: UserRole;
   displayName: string;
   cyclingLevel: CyclingLevel;
+  bikeType: BikeType | null;
   city: string | null;
   bio: string | null;
 }

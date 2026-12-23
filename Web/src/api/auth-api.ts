@@ -3,6 +3,16 @@ import { apiRequest } from './http'
 export type UserRole = 'admin' | 'user'
 export type CyclingLevel =
   'beginner' | 'intermediate' | 'advanced' | 'professional'
+export type BikeType =
+  | 'road'
+  | 'mountain'
+  | 'gravel'
+  | 'city'
+  | 'hybrid'
+  | 'touring'
+  | 'electric'
+  | 'bmx'
+  | 'other'
 
 export interface AuthenticatedUser {
   id: string
@@ -10,6 +20,7 @@ export interface AuthenticatedUser {
   role: UserRole
   displayName: string
   cyclingLevel: CyclingLevel
+  bikeType: BikeType | null
   city: string | null
   bio: string | null
 }
@@ -17,6 +28,7 @@ export interface AuthenticatedUser {
 export interface ProfileUpdate {
   displayName: string
   cyclingLevel: CyclingLevel
+  bikeType: BikeType | null
   city: string | null
   bio: string | null
 }

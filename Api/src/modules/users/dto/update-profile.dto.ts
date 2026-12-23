@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CyclingLevel } from '../entities/user.entity.js';
+import { BikeType, CyclingLevel } from '../entities/user.entity.js';
 
 const nullableTrimmedString = (maxLength: number) =>
   z
@@ -13,6 +13,7 @@ export const updateProfileSchema = z
   .object({
     displayName: z.string().trim().min(1).max(50).optional(),
     cyclingLevel: z.enum(CyclingLevel).optional(),
+    bikeType: z.enum(BikeType).nullable().optional(),
     city: nullableTrimmedString(100).optional(),
     bio: nullableTrimmedString(280).optional(),
   })

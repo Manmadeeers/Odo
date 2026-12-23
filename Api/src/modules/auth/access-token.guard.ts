@@ -68,6 +68,7 @@ export class AccessTokenGuard implements CanActivate {
       role: session.user.role,
       displayName: session.user.displayName,
       cyclingLevel: session.user.cyclingLevel,
+      bikeType: session.user.bikeType,
       city: session.user.city,
       bio: session.user.bio,
       sessionId: session.id,

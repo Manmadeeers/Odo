@@ -1,11 +1,24 @@
 enum CyclingLevel { beginner, intermediate, advanced, professional }
 
+enum BikeType {
+  road,
+  mountain,
+  gravel,
+  city,
+  hybrid,
+  touring,
+  electric,
+  bmx,
+  other,
+}
+
 class AuthenticatedUser {
   const AuthenticatedUser({
     required this.id,
     required this.email,
     this.displayName = '',
     this.cyclingLevel = CyclingLevel.beginner,
+    this.bikeType,
     this.city,
     this.bio,
   });
@@ -20,6 +33,12 @@ class AuthenticatedUser {
         (level) => level.name == json['cyclingLevel'],
         orElse: () => CyclingLevel.beginner,
       ),
+      bikeType: json['bikeType'] == null
+          ? null
+          : BikeType.values.firstWhere(
+              (type) => type.name == json['bikeType'],
+              orElse: () => BikeType.other,
+            ),
       city: json['city'] as String?,
       bio: json['bio'] as String?,
     );
@@ -29,6 +48,7 @@ class AuthenticatedUser {
   final String email;
   final String displayName;
   final CyclingLevel cyclingLevel;
+  final BikeType? bikeType;
   final String? city;
   final String? bio;
 }

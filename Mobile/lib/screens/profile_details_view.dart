@@ -26,6 +26,7 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
   final _cityController = TextEditingController();
   final _bioController = TextEditingController();
   CyclingLevel _cyclingLevel = CyclingLevel.beginner;
+  BikeType? _bikeType;
   bool _isDirty = false;
   bool _isSaving = false;
 
@@ -60,6 +61,7 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
     _cityController.text = user.city ?? '';
     _bioController.text = user.bio ?? '';
     _cyclingLevel = user.cyclingLevel;
+    _bikeType = user.bikeType;
   }
 
   void _markDirty() {
@@ -73,6 +75,7 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
       await widget.authController.updateProfile(
         displayName: _displayNameController.text.trim(),
         cyclingLevel: _cyclingLevel,
+        bikeType: _bikeType,
         city: _nullableValue(_cityController.text),
         bio: _nullableValue(_bioController.text),
       );
@@ -202,6 +205,39 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
                             },
                     ),
                     const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(_bikeType),
+                      initialValue: _bikeType?.name ?? '',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Bike type'),
+                        prefixIcon: const Icon(Icons.directions_bike_outlined),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(context.tr('Not selected')),
+                        ),
+                        ...BikeType.values.map(
+                          (type) => DropdownMenuItem(
+                            value: type.name,
+                            child: Text(context.tr(_bikeTypeLabel(type))),
+                          ),
+                        ),
+                      ],
+                      onChanged: _isSaving
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _bikeType = value == null || value.isEmpty
+                                    ? null
+                                    : BikeType.values.firstWhere(
+                                        (type) => type.name == value,
+                                      );
+                                _isDirty = true;
+                              });
+                            },
+                    ),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _cityController,
                       enabled: !_isSaving,
@@ -256,5 +292,17 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
     CyclingLevel.intermediate => 'Intermediate',
     CyclingLevel.advanced => 'Advanced',
     CyclingLevel.professional => 'Professional',
+  };
+
+  String _bikeTypeLabel(BikeType type) => switch (type) {
+    BikeType.road => 'Road bike',
+    BikeType.mountain => 'Mountain bike',
+    BikeType.gravel => 'Gravel bike',
+    BikeType.city => 'City bike',
+    BikeType.hybrid => 'Hybrid bike',
+    BikeType.touring => 'Touring bike',
+    BikeType.electric => 'Electric bike',
+    BikeType.bmx => 'BMX',
+    BikeType.other => 'Other',
   };
 }

@@ -80,12 +80,14 @@ class AuthApi {
     String accessToken, {
     required String displayName,
     required CyclingLevel cyclingLevel,
+    required BikeType? bikeType,
     String? city,
     String? bio,
   }) async {
     final json = await _request('PATCH', '/users/me', {
       'displayName': displayName,
       'cyclingLevel': cyclingLevel.name,
+      'bikeType': bikeType?.name,
       'city': city,
       'bio': bio,
     }, accessToken);

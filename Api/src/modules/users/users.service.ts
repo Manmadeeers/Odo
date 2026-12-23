@@ -31,6 +31,7 @@ export class UsersService {
         email,
         displayName: this.defaultDisplayName(email),
         cyclingLevel: CyclingLevel.BEGINNER,
+        bikeType: null,
         city: null,
         bio: null,
         passwordHash,
@@ -127,6 +128,7 @@ export class UsersService {
       role: user.role,
       displayName: user.displayName,
       cyclingLevel: user.cyclingLevel,
+      bikeType: user.bikeType,
       city: user.city,
       bio: user.bio,
     };
