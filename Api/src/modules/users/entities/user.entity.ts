@@ -26,6 +26,18 @@ export enum CyclingLevel {
   PROFESSIONAL = 'professional',
 }
 
+export enum BikeType {
+  ROAD = 'road',
+  MOUNTAIN = 'mountain',
+  GRAVEL = 'gravel',
+  CITY = 'city',
+  HYBRID = 'hybrid',
+  TOURING = 'touring',
+  ELECTRIC = 'electric',
+  BMX = 'bmx',
+  OTHER = 'other',
+}
+
 @Entity({ name: 'users' })
 @Index('uq_users_email', ['email'], { unique: true })
 export class User {
@@ -46,6 +58,15 @@ export class User {
     default: CyclingLevel.BEGINNER,
   })
   cyclingLevel!: CyclingLevel;
+
+  @Column({
+    name: 'bike_type',
+    type: 'enum',
+    enum: BikeType,
+    enumName: 'users_bike_type_enum',
+    nullable: true,
+  })
+  bikeType!: BikeType | null;
 
   @Column({ type: 'varchar', length: 100, nullable: true })
   city!: string | null;

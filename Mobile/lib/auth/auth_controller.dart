@@ -100,6 +100,7 @@ class AuthController extends ChangeNotifier {
   Future<AuthenticatedUser> updateProfile({
     required String displayName,
     required CyclingLevel cyclingLevel,
+    required BikeType? bikeType,
     String? city,
     String? bio,
   }) async {
@@ -108,6 +109,7 @@ class AuthController extends ChangeNotifier {
         token,
         displayName: displayName,
         cyclingLevel: cyclingLevel,
+        bikeType: bikeType,
         city: city,
         bio: bio,
       ),

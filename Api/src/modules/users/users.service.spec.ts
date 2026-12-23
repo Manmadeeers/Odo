@@ -1,5 +1,10 @@
 import type { Repository } from 'typeorm';
-import { CyclingLevel, User, UserRole } from './entities/user.entity.js';
+import {
+  BikeType,
+  CyclingLevel,
+  User,
+  UserRole,
+} from './entities/user.entity.js';
 import { UsersService } from './users.service.js';
 
 describe('UsersService', () => {
@@ -17,6 +22,7 @@ describe('UsersService', () => {
       email: 'alex@example.com',
       displayName: 'alex',
       cyclingLevel: CyclingLevel.BEGINNER,
+      bikeType: null,
       city: null,
       bio: null,
       passwordHash: 'hashed-password',
@@ -32,6 +38,7 @@ describe('UsersService', () => {
       role: UserRole.USER,
       displayName: 'alex',
       cyclingLevel: CyclingLevel.BEGINNER,
+      bikeType: null,
       city: null,
       bio: null,
     } as User;
@@ -42,6 +49,7 @@ describe('UsersService', () => {
     const profile = await new UsersService(repository).updateProfile('user-1', {
       displayName: 'Alex Rider',
       cyclingLevel: CyclingLevel.ADVANCED,
+      bikeType: BikeType.GRAVEL,
       city: 'Minsk',
       bio: 'Weekend gravel explorer.',
     });
@@ -54,6 +62,7 @@ describe('UsersService', () => {
       role: UserRole.USER,
       displayName: 'Alex Rider',
       cyclingLevel: CyclingLevel.ADVANCED,
+      bikeType: BikeType.GRAVEL,
       city: 'Minsk',
       bio: 'Weekend gravel explorer.',
     });

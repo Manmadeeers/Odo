@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import type { CyclingLevel } from '../api/auth-api'
+import type { BikeType, CyclingLevel } from '../api/auth-api'
 import { useAuth } from '../auth/useAuth'
 import { AccountTabs } from '../components/account/AccountTabs'
 import { ProfileHeader } from '../components/account/ProfileHeader'
@@ -17,12 +17,27 @@ const CYCLING_LEVELS = [
   { value: 'professional', label: 'profile.level.professional' },
 ] as const
 
+const BIKE_TYPES = [
+  { value: 'road', label: 'profile.bike.road' },
+  { value: 'mountain', label: 'profile.bike.mountain' },
+  { value: 'gravel', label: 'profile.bike.gravel' },
+  { value: 'city', label: 'profile.bike.city' },
+  { value: 'hybrid', label: 'profile.bike.hybrid' },
+  { value: 'touring', label: 'profile.bike.touring' },
+  { value: 'electric', label: 'profile.bike.electric' },
+  { value: 'bmx', label: 'profile.bike.bmx' },
+  { value: 'other', label: 'profile.bike.other' },
+] as const
+
 export function ProfilePage() {
   const { user, refreshProfile, updateProfile } = useAuth()
   const { t, localizeMessage } = useLocale()
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [cyclingLevel, setCyclingLevel] = useState<CyclingLevel>(
     user?.cyclingLevel ?? 'beginner',
+  )
+  const [bikeType, setBikeType] = useState<BikeType | null>(
+    user?.bikeType ?? null,
   )
   const [city, setCity] = useState(user?.city ?? '')
   const [bio, setBio] = useState(user?.bio ?? '')
@@ -40,6 +55,7 @@ export function ProfilePage() {
         if (isDirtyRef.current) return
         setDisplayName(profile.displayName)
         setCyclingLevel(profile.cyclingLevel)
+        setBikeType(profile.bikeType)
         setCity(profile.city ?? '')
         setBio(profile.bio ?? '')
       } catch (loadError: unknown) {
@@ -77,11 +93,13 @@ export function ProfilePage() {
       const profile = await updateProfile({
         displayName,
         cyclingLevel,
+        bikeType,
         city: city || null,
         bio: bio || null,
       })
       setDisplayName(profile.displayName)
       setCyclingLevel(profile.cyclingLevel)
+      setBikeType(profile.bikeType)
       setCity(profile.city ?? '')
       setBio(profile.bio ?? '')
       isDirtyRef.current = false
@@ -149,6 +167,27 @@ export function ProfilePage() {
                     }}
                   >
                     {CYCLING_LEVELS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(option.label)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field" htmlFor="bikeType">
+                  <span>{t('profile.bikeType')}</span>
+                  <select
+                    id="bikeType"
+                    name="bikeType"
+                    value={bikeType ?? ''}
+                    onChange={(event) => {
+                      setBikeType(
+                        (event.target.value || null) as BikeType | null,
+                      )
+                      markDirty()
+                    }}
+                  >
+                    <option value="">{t('profile.bike.notSelected')}</option>
+                    {BIKE_TYPES.map((option) => (
                       <option key={option.value} value={option.value}>
                         {t(option.label)}
                       </option>

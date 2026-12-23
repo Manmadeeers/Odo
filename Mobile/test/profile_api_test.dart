@@ -16,6 +16,7 @@ void main() {
         expect(jsonDecode(request.body), {
           'displayName': 'Alex Rider',
           'cyclingLevel': 'advanced',
+          'bikeType': 'gravel',
           'city': 'Minsk',
           'bio': 'Weekend gravel explorer.',
         });
@@ -26,6 +27,7 @@ void main() {
             'role': 'user',
             'displayName': 'Alex Rider',
             'cyclingLevel': 'advanced',
+            'bikeType': 'gravel',
             'city': 'Minsk',
             'bio': 'Weekend gravel explorer.',
           }),
@@ -38,12 +40,14 @@ void main() {
       'access-token',
       displayName: 'Alex Rider',
       cyclingLevel: CyclingLevel.advanced,
+      bikeType: BikeType.gravel,
       city: 'Minsk',
       bio: 'Weekend gravel explorer.',
     );
 
     expect(profile.displayName, 'Alex Rider');
     expect(profile.cyclingLevel, CyclingLevel.advanced);
+    expect(profile.bikeType, BikeType.gravel);
     expect(profile.city, 'Minsk');
   });
 }
