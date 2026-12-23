@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { routingApi, type SocialRoute } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
+import { SocialRouteMap } from '../components/map/SocialRouteMap'
 import { FormStatus } from '../components/ui/FormStatus'
 import { useLocale } from '../i18n/useLocale'
 import { getErrorMessage } from '../lib/forms'
@@ -136,13 +137,10 @@ export function SocialPage() {
                     )}
                   </div>
 
-                  <div className="social-route-visual" aria-hidden="true">
-                    <svg viewBox="0 0 240 100" preserveAspectRatio="none">
-                      <path d="M-8 82C28 70 30 28 67 38s37 44 75 25 38-54 70-40 20 42 40 48" />
-                    </svg>
-                    <span className="social-route-start" />
-                    <span className="social-route-finish" />
-                  </div>
+                  <SocialRouteMap
+                    encodedPolylines={route.encodedPolylines}
+                    routeName={route.name}
+                  />
 
                   <div className="social-route-body">
                     <h2>{route.name}</h2>

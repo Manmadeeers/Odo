@@ -338,6 +338,8 @@ const _russian = <String, String>{
       'Сейчас ваше местоположение недоступно.',
   'GPS signal was lost. Odo will continue when it returns.':
       'Сигнал GPS потерян. Odo продолжит запись после его восстановления.',
+  'GPS accuracy is too low. Waiting for a better signal.':
+      'Низкая точность GPS. Ожидаем более точный сигнал.',
   'Location permission is needed to track your route.':
       'Для записи маршрута требуется доступ к местоположению.',
   'Allow location access in Settings to track your route.':

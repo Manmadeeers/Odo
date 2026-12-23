@@ -181,6 +181,7 @@ export class RoutingService {
           distanceMeters: route.distanceMeters,
           durationSeconds: route.durationSeconds,
           waypointCount: route.locations.length,
+          encodedPolylines: route.encodedPolylines,
           sharedAt: route.sharedAt,
           authorName: this.toDisplayName(route.user.email),
           isOwn: route.userId === userId,
