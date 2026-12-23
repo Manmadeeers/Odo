@@ -34,6 +34,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   static const _routeRefreshInterval = Duration(seconds: 15);
 
   late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
+  final _rideHomeKey = GlobalKey<RideHomeViewState>();
   Timer? _routeRefreshTimer;
   Future<void>? _routeLoadOperation;
   List<SavedRoute> _routes = const [];
@@ -128,6 +129,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       unawaited(_refreshRoutes());
     }
     if (index == 1) unawaited(_refreshProfile());
+  }
+
+  void _openRouteOnMap(SavedRoute route) {
+    setState(() => _sectionIndex = 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _rideHomeKey.currentState?.previewRoute(route);
+    });
   }
 
   Future<void> _deleteRoute(SavedRoute route) async {
@@ -386,6 +394,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 index: _sectionIndex,
                 children: [
                   RideHomeView(
+                    key: _rideHomeKey,
                     authController: widget.authController,
                     routingApi: _routingApi,
                     isVisible: _sectionIndex == 0,
@@ -406,6 +415,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     onRefresh: _refreshRoutes,
                     onRetry: _loadRoutes,
                     onDelete: _deleteRoute,
+                    onOpen: _openRouteOnMap,
                     onToggleSharing: _toggleSharing,
                     onExport: _exportRoute,
                   ),

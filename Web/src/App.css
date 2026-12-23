@@ -728,6 +728,7 @@
 }
 
 .saved-route-card {
+  position: relative;
   display: grid;
   min-width: 0;
   border: 1px solid var(--line);
@@ -737,6 +738,32 @@
   grid-template-columns: auto minmax(0, 1fr);
   background: var(--surface);
   box-shadow: 0 0.85rem 2rem var(--card-shadow);
+}
+
+.saved-route-open-button {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.saved-route-open-button:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--success);
+  outline: none;
+}
+
+.saved-route-open-button:disabled {
+  cursor: wait;
+}
+
+.route-delete-button,
+.saved-route-actions {
+  position: relative;
+  z-index: 2;
 }
 
 .saved-route-icon {
@@ -756,6 +783,85 @@
 
 .saved-route-body {
   min-width: 0;
+}
+
+.route-preview-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: rgba(5, 18, 11, 0.72);
+  place-items: center;
+}
+
+.route-preview-dialog {
+  width: min(100%, 56rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.3);
+}
+
+.route-preview-header {
+  display: flex;
+  padding: 1.25rem 1.35rem;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.route-preview-header h2 {
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  letter-spacing: -0.04em;
+}
+
+.route-preview-close {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 1.7rem;
+  line-height: 1;
+  place-items: center;
+}
+
+.route-preview-close:hover {
+  background: var(--disabled-bg);
+}
+
+.saved-route-preview-map {
+  position: relative;
+  height: min(62svh, 34rem);
+  min-height: 20rem;
+  overflow: hidden;
+  background: var(--disabled-bg);
+}
+
+.saved-route-preview-map .social-route-map {
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
+}
+
+.route-preview-state {
+  display: flex;
+  min-height: 20rem;
+  padding: 2rem;
+  gap: 0.8rem;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--ink-soft);
 }
 
 .saved-route-title-row {

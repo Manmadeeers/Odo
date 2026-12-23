@@ -48,10 +48,10 @@ class RideHomeView extends StatefulWidget {
   final LocationService? locationService;
 
   @override
-  State<RideHomeView> createState() => _RideHomeViewState();
+  State<RideHomeView> createState() => RideHomeViewState();
 }
 
-class _RideHomeViewState extends State<RideHomeView>
+class RideHomeViewState extends State<RideHomeView>
     with WidgetsBindingObserver {
   static const _fallbackCenter = LatLng(53.9006, 27.5590);
   // Keep these thresholds aligned with the API's completion policy.
@@ -925,6 +925,8 @@ class _RideHomeViewState extends State<RideHomeView>
       if (mounted) setState(() => _isPreparing = false);
     }
   }
+
+  Future<void> previewRoute(SavedRoute route) => _loadPlannedRoute(route);
 
   void _startClock() {
     _clock?.cancel();

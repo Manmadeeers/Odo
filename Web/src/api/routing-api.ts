@@ -47,6 +47,10 @@ export interface SavedRoute {
   sharedAt: string | null
 }
 
+export interface SavedRouteDetail extends SavedRoute {
+  encodedPolylines: string[]
+}
+
 export interface SocialRoute {
   id: string
   name: string
@@ -103,6 +107,12 @@ export const routingApi = {
 
   listSaved(accessToken: string) {
     return apiRequest<SavedRoute[]>('/routes/saved', {
+      headers: authenticatedHeaders(accessToken),
+    })
+  },
+
+  getSaved(accessToken: string, routeId: string) {
+    return apiRequest<SavedRouteDetail>(`/routes/saved/${routeId}`, {
       headers: authenticatedHeaders(accessToken),
     })
   },
