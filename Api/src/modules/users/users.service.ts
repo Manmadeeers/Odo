@@ -5,8 +5,13 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
-import { User, UserRole } from './entities/user.entity.js';
-import type { DeleteUserResult, ManagedUser } from './users.types.js';
+import type { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { CyclingLevel, User, UserRole } from './entities/user.entity.js';
+import type {
+  DeleteUserResult,
+  ManagedUser,
+  UserProfile,
+} from './users.types.js';
 
 @Injectable()
 export class UsersService {
@@ -24,6 +29,10 @@ export class UsersService {
     return repository.save(
       repository.create({
         email,
+        displayName: this.defaultDisplayName(email),
+        cyclingLevel: CyclingLevel.BEGINNER,
+        city: null,
+        bio: null,
         passwordHash,
         role: UserRole.USER,
       }),
@@ -44,6 +53,23 @@ export class UsersService {
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.usersRepository.update({ id }, { passwordHash });
+  }
+
+  async getProfile(id: string): Promise<UserProfile> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) throw new NotFoundException('User not found');
+    return this.toUserProfile(user);
+  }
+
+  async updateProfile(
+    id: string,
+    input: UpdateProfileDto,
+  ): Promise<UserProfile> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) throw new NotFoundException('User not found');
+
+    Object.assign(user, input);
+    return this.toUserProfile(await this.usersRepository.save(user));
   }
 
   async findAll(): Promise<ManagedUser[]> {
@@ -92,5 +118,21 @@ export class UsersService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
+  }
+
+  toUserProfile(user: User): UserProfile {
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      displayName: user.displayName,
+      cyclingLevel: user.cyclingLevel,
+      city: user.city,
+      bio: user.bio,
+    };
+  }
+
+  defaultDisplayName(email: string): string {
+    return email.split('@')[0]?.slice(0, 50) || 'Odo rider';
   }
 }

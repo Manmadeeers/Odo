@@ -18,7 +18,7 @@ import {
   type EntityManager,
   type Repository,
 } from 'typeorm';
-import { User, UserRole } from '../users/entities/user.entity.js';
+import { CyclingLevel, User, UserRole } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { MailService } from '../mail/mail.service.js';
 import type {
@@ -87,6 +87,10 @@ export class AuthService {
           id: user.id,
           email: user.email,
           role: user.role,
+          displayName: user.displayName,
+          cyclingLevel: user.cyclingLevel,
+          city: user.city,
+          bio: user.bio,
         },
         message: 'Registration successful. You can now sign in',
       };
@@ -156,6 +160,10 @@ export class AuthService {
       const user = await usersRepository.save(
         usersRepository.create({
           email: verified.email,
+          displayName: this.usersService.defaultDisplayName(verified.email),
+          cyclingLevel: CyclingLevel.BEGINNER,
+          city: null,
+          bio: null,
           passwordHash: null,
           role: UserRole.USER,
         }),
@@ -378,6 +386,10 @@ export class AuthService {
         id: user.id,
         email: user.email,
         role: user.role,
+        displayName: user.displayName,
+        cyclingLevel: user.cyclingLevel,
+        city: user.city,
+        bio: user.bio,
       },
       accessToken,
       refreshToken,

@@ -15,6 +15,7 @@ import '../widgets/language_toggle_button.dart';
 import '../widgets/validators.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'profile_routes_view.dart';
+import 'profile_details_view.dart';
 import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
 import 'ride_home_view.dart';
@@ -47,21 +48,23 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadRoutes();
+    unawaited(_refreshProfile());
     _startRouteRefreshTimer();
   }
 
   void _startRouteRefreshTimer() {
     _routeRefreshTimer?.cancel();
-    _routeRefreshTimer = Timer.periodic(
-      _routeRefreshInterval,
-      (_) => unawaited(_refreshRoutes()),
-    );
+    _routeRefreshTimer = Timer.periodic(_routeRefreshInterval, (_) {
+      unawaited(_refreshRoutes());
+      unawaited(_refreshProfile());
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_refreshRoutes());
+      unawaited(_refreshProfile());
       _startRouteRefreshTimer();
     } else {
       _routeRefreshTimer?.cancel();
@@ -111,11 +114,20 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
   Future<void> _refreshRoutes() => _loadRoutes(showLoading: false);
 
+  Future<void> _refreshProfile() async {
+    try {
+      await widget.authController.refreshProfile();
+    } catch (_) {
+      // Route and ride features remain usable while profile sync retries later.
+    }
+  }
+
   void _selectSection(int index) {
     setState(() => _sectionIndex = index);
-    if (index == 0 || index == 1 || index == 2) {
+    if (index == 0 || index == 2 || index == 3) {
       unawaited(_refreshRoutes());
     }
+    if (index == 1) unawaited(_refreshProfile());
   }
 
   Future<void> _deleteRoute(SavedRoute route) async {
@@ -284,8 +296,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final email = widget.authController.user?.email ?? '';
-    final initial = email.isEmpty ? 'O' : email.substring(0, 1).toUpperCase();
+    final user = widget.authController.user;
+    final email = user?.email ?? '';
+    final displayName = user?.displayName ?? '';
+    final initialSource = displayName.isEmpty ? email : displayName;
+    final initial = initialSource.isEmpty
+        ? 'O'
+        : initialSource.substring(0, 1).toUpperCase();
 
     return Scaffold(
       appBar: AppBar(
@@ -347,7 +364,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            context.tr('Ready for the next ride?'),
+                            displayName.isEmpty
+                                ? context.tr('Ready for the next ride?')
+                                : displayName,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w900),
                           ),
@@ -374,6 +393,10 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     routesLoading: _isLoading,
                     routesError: _loadError,
                     onRefreshRoutes: _refreshRoutes,
+                  ),
+                  ProfileDetailsView(
+                    authController: widget.authController,
+                    isVisible: _sectionIndex == 1,
                   ),
                   ProfileRoutesView(
                     routes: _routes,
@@ -408,6 +431,11 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map_rounded),
             label: context.tr('Ride'),
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: context.tr('Profile'),
           ),
           NavigationDestination(
             icon: Icon(Icons.route_outlined),

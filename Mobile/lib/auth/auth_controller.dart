@@ -91,6 +91,31 @@ class AuthController extends ChangeNotifier {
     );
   }
 
+  Future<AuthenticatedUser> refreshProfile() async {
+    final user = await runAuthenticated(api.getProfile);
+    _replaceUser(user);
+    return user;
+  }
+
+  Future<AuthenticatedUser> updateProfile({
+    required String displayName,
+    required CyclingLevel cyclingLevel,
+    String? city,
+    String? bio,
+  }) async {
+    final user = await runAuthenticated(
+      (token) => api.updateProfile(
+        token,
+        displayName: displayName,
+        cyclingLevel: cyclingLevel,
+        city: city,
+        bio: bio,
+      ),
+    );
+    _replaceUser(user);
+    return user;
+  }
+
   /// Runs an API operation with the current access token and retries it once
   /// after refreshing the session when the token has expired.
   Future<T> runAuthenticated<T>(
@@ -139,6 +164,13 @@ class AuthController extends ChangeNotifier {
   Future<void> _saveSession(AuthSession session) async {
     _session = session;
     await _storage.write(key: _refreshTokenKey, value: session.refreshToken);
+    notifyListeners();
+  }
+
+  void _replaceUser(AuthenticatedUser user) {
+    final session = _session;
+    if (session == null) return;
+    _session = session.copyWith(user: user);
     notifyListeners();
   }
 

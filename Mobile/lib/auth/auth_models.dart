@@ -1,18 +1,36 @@
+enum CyclingLevel { beginner, intermediate, advanced, professional }
+
 class AuthenticatedUser {
   const AuthenticatedUser({
     required this.id,
     required this.email,
+    this.displayName = '',
+    this.cyclingLevel = CyclingLevel.beginner,
+    this.city,
+    this.bio,
   });
 
   factory AuthenticatedUser.fromJson(Map<String, dynamic> json) {
+    final email = json['email'] as String;
     return AuthenticatedUser(
       id: json['id'] as String,
-      email: json['email'] as String,
+      email: email,
+      displayName: json['displayName'] as String? ?? email.split('@').first,
+      cyclingLevel: CyclingLevel.values.firstWhere(
+        (level) => level.name == json['cyclingLevel'],
+        orElse: () => CyclingLevel.beginner,
+      ),
+      city: json['city'] as String?,
+      bio: json['bio'] as String?,
     );
   }
 
   final String id;
   final String email;
+  final String displayName;
+  final CyclingLevel cyclingLevel;
+  final String? city;
+  final String? bio;
 }
 
 class AuthSession {
@@ -36,6 +54,13 @@ class AuthSession {
   final String accessToken;
   final String refreshToken;
   final int expiresIn;
+
+  AuthSession copyWith({AuthenticatedUser? user}) => AuthSession(
+    user: user ?? this.user,
+    accessToken: accessToken,
+    refreshToken: refreshToken,
+    expiresIn: expiresIn,
+  );
 }
 
 class RegistrationResult {

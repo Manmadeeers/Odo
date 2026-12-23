@@ -7,6 +7,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { RoutePlannerPage } from './pages/RoutePlannerPage'
@@ -30,6 +31,7 @@ function App() {
         <Route path="social" element={<SocialPage />} />
         <Route path="territory" element={<TerritoryPage />} />
         <Route path="account" element={<AccountPage />} />
+        <Route path="account/profile" element={<ProfilePage />} />
         <Route path="account/statistics" element={<StatisticsPage />} />
         <Route path="account/security" element={<SecurityPage />} />
         <Route element={<AdminRoute />}>

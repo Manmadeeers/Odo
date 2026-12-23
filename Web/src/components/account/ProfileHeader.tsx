@@ -4,7 +4,10 @@ import { useLocale } from '../../i18n/useLocale'
 export function ProfileHeader() {
   const { user } = useAuth()
   const { t } = useLocale()
-  const profileInitial = user?.email.charAt(0).toUpperCase() ?? 'O'
+  const profileInitial =
+    user?.displayName.charAt(0).toUpperCase() ??
+    user?.email.charAt(0).toUpperCase() ??
+    'O'
 
   return (
     <header className="profile-header">
@@ -13,7 +16,7 @@ export function ProfileHeader() {
       </span>
       <div>
         <p className="eyebrow">{t('account.profile')}</p>
-        <h1>{t('account.title')}</h1>
+        <h1>{user?.displayName || t('account.title')}</h1>
         <p>{user?.email}</p>
       </div>
     </header>

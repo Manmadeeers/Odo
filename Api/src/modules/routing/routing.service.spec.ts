@@ -359,7 +359,7 @@ describe('RoutingService', () => {
       encodedPolylines: ['??A@'],
       sharedAt,
       isShared: true,
-      user: { email: 'alex@example.com' },
+      user: { email: 'alex@example.com', displayName: 'Alex Rider' },
     } as SavedRoute;
     const findRoutes = vi.fn().mockResolvedValue([sharedRoute]);
     const repository = {
@@ -382,7 +382,7 @@ describe('RoutingService', () => {
         waypointCount: 2,
         encodedPolylines: ['??A@'],
         sharedAt,
-        authorName: 'alex',
+        authorName: 'Alex Rider',
         isOwn: false,
       },
     ]);

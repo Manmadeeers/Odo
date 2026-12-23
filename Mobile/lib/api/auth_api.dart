@@ -71,11 +71,41 @@ class AuthApi {
     return json['message'] as String;
   }
 
+  Future<AuthenticatedUser> getProfile(String accessToken) async {
+    final json = await _request('GET', '/users/me', null, accessToken);
+    return AuthenticatedUser.fromJson(json);
+  }
+
+  Future<AuthenticatedUser> updateProfile(
+    String accessToken, {
+    required String displayName,
+    required CyclingLevel cyclingLevel,
+    String? city,
+    String? bio,
+  }) async {
+    final json = await _request('PATCH', '/users/me', {
+      'displayName': displayName,
+      'cyclingLevel': cyclingLevel.name,
+      'city': city,
+      'bio': bio,
+    }, accessToken);
+    return AuthenticatedUser.fromJson(json);
+  }
+
   Future<Map<String, dynamic>> _post(
     String path,
     Map<String, dynamic>? body, {
     String? accessToken,
   }) async {
+    return _request('POST', path, body, accessToken);
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path,
+    Map<String, dynamic>? body,
+    String? accessToken,
+  ) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
     final headers = <String, String>{
       'Accept': 'application/json',
@@ -85,13 +115,12 @@ class AuthApi {
 
     late http.Response response;
     try {
-      response = await _client
-          .post(
-            uri,
-            headers: headers,
-            body: body == null ? null : jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 20));
+      final encodedBody = body == null ? null : jsonEncode(body);
+      response = await switch (method) {
+        'GET' => _client.get(uri, headers: headers),
+        'PATCH' => _client.patch(uri, headers: headers, body: encodedBody),
+        _ => _client.post(uri, headers: headers, body: encodedBody),
+      }.timeout(const Duration(seconds: 20));
     } on SocketException {
       throw const ApiException(
         0,

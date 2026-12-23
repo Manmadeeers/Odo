@@ -8,6 +8,12 @@ export function AccountTabs() {
     <nav className="account-tabs" aria-label={t('account.sections')}>
       <NavLink
         className={({ isActive }) => `account-tab${isActive ? ' active' : ''}`}
+        to="/account/profile"
+      >
+        {t('profile.tab')}
+      </NavLink>
+      <NavLink
+        className={({ isActive }) => `account-tab${isActive ? ' active' : ''}`}
         end
         to="/account"
       >

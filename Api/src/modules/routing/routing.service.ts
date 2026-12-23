@@ -183,7 +183,7 @@ export class RoutingService {
           waypointCount: route.locations.length,
           encodedPolylines: route.encodedPolylines,
           sharedAt: route.sharedAt,
-          authorName: this.toDisplayName(route.user.email),
+          authorName: route.user.displayName,
           isOwn: route.userId === userId,
         },
       ];
@@ -445,9 +445,5 @@ ${segments}
       isShared: route.isShared ?? false,
       sharedAt: route.sharedAt ?? null,
     };
-  }
-
-  private toDisplayName(email: string): string {
-    return email.split('@')[0] || 'Odo rider';
   }
 }
