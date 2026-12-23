@@ -1,11 +1,24 @@
 import { apiRequest } from './http'
 
 export type UserRole = 'admin' | 'user'
+export type CyclingLevel =
+  'beginner' | 'intermediate' | 'advanced' | 'professional'
 
 export interface AuthenticatedUser {
   id: string
   email: string
   role: UserRole
+  displayName: string
+  cyclingLevel: CyclingLevel
+  city: string | null
+  bio: string | null
+}
+
+export interface ProfileUpdate {
+  displayName: string
+  cyclingLevel: CyclingLevel
+  city: string | null
+  bio: string | null
 }
 
 export interface AuthSession {
@@ -76,5 +89,19 @@ export const authApi = {
       { currentPassword, newPassword },
       accessToken,
     )
+  },
+
+  getProfile(accessToken: string) {
+    return apiRequest<AuthenticatedUser>('/users/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  },
+
+  updateProfile(accessToken: string, profile: ProfileUpdate) {
+    return apiRequest<AuthenticatedUser>('/users/me', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(profile),
+    })
   },
 }

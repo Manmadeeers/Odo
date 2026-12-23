@@ -19,6 +19,13 @@ export enum UserRole {
   USER = 'user',
 }
 
+export enum CyclingLevel {
+  BEGINNER = 'beginner',
+  INTERMEDIATE = 'intermediate',
+  ADVANCED = 'advanced',
+  PROFESSIONAL = 'professional',
+}
+
 @Entity({ name: 'users' })
 @Index('uq_users_email', ['email'], { unique: true })
 export class User {
@@ -27,6 +34,24 @@ export class User {
 
   @Column({ type: 'citext' })
   email!: string;
+
+  @Column({ name: 'display_name', type: 'varchar', length: 50 })
+  displayName!: string;
+
+  @Column({
+    name: 'cycling_level',
+    type: 'enum',
+    enum: CyclingLevel,
+    enumName: 'users_cycling_level_enum',
+    default: CyclingLevel.BEGINNER,
+  })
+  cyclingLevel!: CyclingLevel;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  city!: string | null;
+
+  @Column({ type: 'varchar', length: 280, nullable: true })
+  bio!: string | null;
 
   @Column({
     name: 'password_hash',

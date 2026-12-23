@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { AuthenticatedUser } from '../api/auth-api'
+import type { AuthenticatedUser, ProfileUpdate } from '../api/auth-api'
 
 export interface AuthContextValue {
   user: AuthenticatedUser | null
@@ -14,6 +14,8 @@ export interface AuthContextValue {
     currentPassword: string,
     newPassword: string,
   ) => Promise<void>
+  refreshProfile: () => Promise<AuthenticatedUser>
+  updateProfile: (profile: ProfileUpdate) => Promise<AuthenticatedUser>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

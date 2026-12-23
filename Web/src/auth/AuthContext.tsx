@@ -18,9 +18,10 @@ let externalIdentityProviderPromise: Promise<ExternalIdentityProvider> | null =
   null
 
 function loadExternalIdentityProvider() {
-  externalIdentityProviderPromise ??= import(
-    './external-identity-provider'
-  ).then((module) => module.externalIdentityProvider)
+  externalIdentityProviderPromise ??=
+    import('./external-identity-provider').then(
+      (module) => module.externalIdentityProvider,
+    )
   return externalIdentityProviderPromise
 }
 
@@ -157,9 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Local sign-out must still succeed when the API is unavailable.
     } finally {
       clearSession()
-      const externalIdentityProvider = await externalIdentityProviderPromise?.catch(
-        () => null,
-      )
+      const externalIdentityProvider =
+        await externalIdentityProviderPromise?.catch(() => null)
       await externalIdentityProvider?.signOut().catch(() => undefined)
     }
   }, [clearSession, runAuthenticated])
@@ -173,6 +173,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [runAuthenticated],
   )
 
+  const replaceUser = useCallback((user: AuthSession['user']) => {
+    setSession((current) => {
+      if (!current) return current
+      const nextSession = { ...current, user }
+      sessionRef.current = nextSession
+      initialSessionPromise = Promise.resolve(nextSession)
+      return nextSession
+    })
+  }, [])
+
+  const refreshProfile = useCallback(async () => {
+    const user = await runAuthenticated(authApi.getProfile)
+    replaceUser(user)
+    return user
+  }, [replaceUser, runAuthenticated])
+
+  const updateProfile = useCallback(
+    async (profile: Parameters<typeof authApi.updateProfile>[1]) => {
+      const user = await runAuthenticated((accessToken) =>
+        authApi.updateProfile(accessToken, profile),
+      )
+      replaceUser(user)
+      return user
+    },
+    [replaceUser, runAuthenticated],
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
@@ -182,6 +209,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       runAuthenticated,
       changePassword,
+      refreshProfile,
+      updateProfile,
     }),
     [
       changePassword,
@@ -189,8 +218,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       loginWithGoogle,
       logout,
+      refreshProfile,
       runAuthenticated,
       session?.user,
+      updateProfile,
     ],
   )
 

@@ -1,10 +1,6 @@
-import type { UserRole } from '../users/entities/user.entity.js';
+import type { UserProfile } from '../users/users.types.js';
 
-export interface AuthenticatedUser {
-  id: string;
-  email: string;
-  role: UserRole;
-}
+export type AuthenticatedUser = UserProfile;
 
 export interface AuthenticationResult {
   user: AuthenticatedUser;
