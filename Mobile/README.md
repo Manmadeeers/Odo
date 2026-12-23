@@ -8,9 +8,10 @@ A user can track his routes by simply pressing a `Track` button.
 As soon as a button is pressed, the track starts, relying on GPS 
 and sending data to the API in real time
 ### Planned routes
-A user can select one of his planned routes(the only place where 
-routes can be planned is a `Web` client), load them into the app
-and ride. If route's starting point is not in range of 75-100m 
+A user can create a route in the mobile app using the plus button, add
+waypoints on the map, preview and save the route, and optionally share it
+in Social. Routes are synchronized with the web client. A user can select
+any planned route, load it into the app and ride. If route's starting point is not in range of 75-100m
 of user's location, an additional route is being planned to lead
 a user to a planned route's starting point
 ### Territory capture

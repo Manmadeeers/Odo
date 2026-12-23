@@ -928,6 +928,9 @@ class RideHomeViewState extends State<RideHomeView>
 
   Future<void> previewRoute(SavedRoute route) => _loadPlannedRoute(route);
 
+  LatLng get plannerCenter =>
+      _currentPoint == null ? _fallbackCenter : _latLng(_currentPoint!);
+
   void _startClock() {
     _clock?.cancel();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1615,7 +1618,7 @@ class _EmptyRoutePicker extends StatelessWidget {
             Text(
               error == null
                   ? context.tr(
-                      'Create and save a route in the Odo web planner first.',
+                      'Create a route with the plus button first.',
                     )
                   : context.tr(error!),
               textAlign: TextAlign.center,

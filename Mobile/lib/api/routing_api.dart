@@ -17,6 +17,7 @@ class RoutingApi {
     required String accessToken,
     required List<RoutePoint> locations,
     bool prioritizeBikeRoutes = false,
+    RouteProfile? routeProfile,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/routes/preview');
 
@@ -33,6 +34,7 @@ class RoutingApi {
             body: jsonEncode({
               'locations': locations.map((point) => point.toJson()).toList(),
               'prioritizeBikeRoutes': prioritizeBikeRoutes,
+              if (routeProfile != null) 'routeProfile': routeProfile.name,
             }),
           )
           .timeout(const Duration(seconds: 20));
@@ -89,6 +91,36 @@ class RoutingApi {
     } on Object {
       throw const ApiException(0, 'The Odo server returned invalid routes.');
     }
+  }
+
+  Future<SavedRoute> save({
+    required String accessToken,
+    required String name,
+    required List<RoutePoint> locations,
+    required RouteProfile routeProfile,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/routes/saved',
+      accessToken: accessToken,
+      body: {
+        'name': name,
+        'locations': locations.map((point) => point.toJson()).toList(),
+        'routeProfile': routeProfile.name,
+      },
+    );
+    final decoded = _decodeBody(response.body);
+    if (decoded is Map<String, dynamic>) {
+      try {
+        return SavedRoute.fromJson(decoded);
+      } on Object {
+        throw const ApiException(
+          0,
+          'The Odo server returned an invalid route.',
+        );
+      }
+    }
+    throw const ApiException(0, 'The Odo server returned an invalid route.');
   }
 
   Future<SavedRouteDetail> getSaved(String accessToken, String routeId) async {
