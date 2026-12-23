@@ -61,6 +61,7 @@ export interface SocialRouteSummary {
   distanceMeters: number;
   durationSeconds: number;
   waypointCount: number;
+  encodedPolylines: string[];
   sharedAt: Date;
   authorName: string;
   isOwn: boolean;

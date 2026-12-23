@@ -53,6 +53,7 @@ export interface SocialRoute {
   distanceMeters: number
   durationSeconds: number
   waypointCount: number
+  encodedPolylines: string[]
   sharedAt: string
   authorName: string
   isOwn: boolean

@@ -344,6 +344,50 @@ describe('RoutingService', () => {
     expect(result.isShared).toBe(true);
   });
 
+  it('includes map geometry for routes in the social feed', async () => {
+    const sharedAt = new Date('2026-12-01T10:00:00.000Z');
+    const sharedRoute = {
+      id: 'bed3c42f-e536-49dd-990d-72ae2b5eb642',
+      userId: 'user-2',
+      name: 'Riverside loop',
+      locations: [
+        { lat: 53.9006, lon: 27.559 },
+        { lat: 53.9111, lon: 27.5733 },
+      ],
+      distanceMeters: 5420,
+      durationSeconds: 1180,
+      encodedPolylines: ['??A@'],
+      sharedAt,
+      isShared: true,
+      user: { email: 'alex@example.com' },
+    } as SavedRoute;
+    const findRoutes = vi.fn().mockResolvedValue([sharedRoute]);
+    const repository = {
+      find: findRoutes,
+    } as unknown as Repository<SavedRoute>;
+
+    const result = await createService(repository).listSocialRoutes('user-1');
+
+    expect(findRoutes).toHaveBeenCalledWith({
+      where: { isShared: true },
+      relations: { user: true },
+      order: { sharedAt: 'DESC' },
+    });
+    expect(result).toEqual([
+      {
+        id: sharedRoute.id,
+        name: sharedRoute.name,
+        distanceMeters: 5420,
+        durationSeconds: 1180,
+        waypointCount: 2,
+        encodedPolylines: ['??A@'],
+        sharedAt,
+        authorName: 'alex',
+        isOwn: false,
+      },
+    ]);
+  });
+
   it('scopes saved route queries to the authenticated user', async () => {
     const findRoutes = vi.fn().mockResolvedValue([]);
     const deleteRoutes = vi.fn().mockResolvedValue({ affected: 1 });
