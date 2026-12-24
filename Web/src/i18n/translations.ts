@@ -109,7 +109,7 @@ const en = {
   'account.securityTab': 'Security',
   'account.profile': 'Your profile',
   'account.title': 'Ready for the next ride?',
-  'account.routesDescription': 'Routes you save from the planner live here.',
+  'account.routesDescription': 'Your planned routes and synced recorded rides.',
   'account.planRoute': 'Plan a route',
   'account.loadingRoutes': 'Loading your routes…',
   'account.loadFailed': 'Routes could not be loaded',
@@ -443,7 +443,8 @@ const ru: Record<TranslationKey, string> = {
   'account.securityTab': 'Безопасность',
   'account.profile': 'Ваш профиль',
   'account.title': 'Готовы к следующей поездке?',
-  'account.routesDescription': 'Здесь хранятся маршруты из планировщика.',
+  'account.routesDescription':
+    'Ваши запланированные маршруты и синхронизированные записи поездок.',
   'account.planRoute': 'Создать маршрут',
   'account.loadingRoutes': 'Загружаем маршруты…',
   'account.loadFailed': 'Не удалось загрузить маршруты',

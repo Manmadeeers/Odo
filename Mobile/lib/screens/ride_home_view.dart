@@ -811,7 +811,7 @@ class RideHomeViewState extends State<RideHomeView>
           )
           .toList(growable: false);
       await _store.saveCompleted(updated);
-      if (ride.plannedRouteId != null) {
+      if (ride.plannedRouteId != null || ride.mode == RideMode.ride) {
         unawaited(widget.onRefreshRoutes());
       }
       return true;
