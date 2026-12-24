@@ -210,6 +210,22 @@ const _russian = <String, String>{
   'Profile': 'Профиль',
   'My routes': 'Мои маршруты',
   'Create route': 'Создать маршрут',
+  'Search destination': 'Найти пункт назначения',
+  'City, village, or address': 'Город, деревня или адрес',
+  'Search': 'Найти',
+  'Searching…': 'Ищем…',
+  'Destination search is temporarily unavailable. Try again.':
+      'Поиск временно недоступен. Попробуйте ещё раз.',
+  'No matching place or address found. Try the local spelling or add the city.':
+      'Место или адрес не найдены. Попробуйте местное написание или укажите город.',
+  'Place data © OpenStreetMap contributors':
+      'Данные о местах © участники OpenStreetMap',
+  'Tap the map to set your starting point.':
+      'Нажмите на карту, чтобы выбрать точку старта.',
+  'Tap the map to add stops before the destination.':
+      'Нажмите на карту, чтобы добавить остановки по пути.',
+  'Choose a starting point different from the destination.':
+      'Выберите точку старта, отличную от пункта назначения.',
   'Route points: {count}/25': 'Точки маршрута: {count}/25',
   'Tap the map to add route points in order.':
       'Нажимайте на карту, чтобы добавить точки маршрута по порядку.',

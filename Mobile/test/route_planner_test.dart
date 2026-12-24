@@ -11,6 +11,7 @@ import 'package:odo_mobile/auth/auth_controller.dart';
 import 'package:odo_mobile/auth/auth_models.dart';
 import 'package:odo_mobile/auth/external_identity_provider.dart';
 import 'package:odo_mobile/i18n/locale_controller.dart';
+import 'package:odo_mobile/routing/routing_models.dart';
 import 'package:odo_mobile/screens/account_page.dart';
 import 'package:odo_mobile/screens/route_planner_page.dart';
 import 'package:odo_mobile/theme/odo_theme.dart';
@@ -85,6 +86,163 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  for (final hasGps in [true, false]) {
+    testWidgets('plans three routes to a searched destination (GPS: $hasGps)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final auth = _AuthController();
+      addTearDown(auth.dispose);
+      const start = LatLng(53.9, 27.56);
+      const finish = {'lat': 53.91, 'lon': 27.58};
+      List<dynamic>? routeLocations;
+      String? savedProfile;
+      int plans = 0;
+      final api = RoutingApi(
+        client: MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.headers['authorization'], 'Bearer access-token');
+          switch (request.url.path) {
+            case '/routes/destinations/search':
+              expect(body['locale'], 'en');
+              return http.Response(
+                jsonEncode(
+                  body['query'] == 'Minsk'
+                      ? [
+                          {
+                            'label': 'Minsk',
+                            'context': 'Belarus',
+                            'point': finish,
+                          },
+                        ]
+                      : [],
+                ),
+                200,
+              );
+            case '/routes/alternatives':
+              plans++;
+              routeLocations = body['locations'] as List<dynamic>;
+              return http.Response(
+                jsonEncode([
+                  for (final (index, profile) in RouteProfile.values.indexed)
+                    {
+                      'profile': profile.name,
+                      'distanceMeters': 1800 + index * 100,
+                      'durationSeconds': 420 + index * 60,
+                      'polylinePrecision': 6,
+                      'legs': [
+                        {
+                          'distanceMeters': 1800 + index * 100,
+                          'durationSeconds': 420 + index * 60,
+                          'encodedPolyline': 'oryxeBodaqs@_uCotL~xF_vJ_sN_sN',
+                          'maneuvers': <Object>[],
+                        },
+                      ],
+                    },
+                ]),
+                200,
+              );
+            case '/routes/saved':
+              expect(body['locations'], routeLocations);
+              savedProfile = body['routeProfile'] as String;
+              return http.Response(
+                jsonEncode({
+                  'id': 'route-1',
+                  'name': body['name'],
+                  'distanceMeters': 1800,
+                  'durationSeconds': 420,
+                  'waypointCount': 2,
+                  'createdAt': '2026-12-01T10:00:00Z',
+                  'status': 'planned',
+                  'isShared': false,
+                }),
+                201,
+              );
+            default:
+              throw StateError('Unexpected request ${request.url}');
+          }
+        }),
+      );
+
+      await tester.pumpWidget(
+        LocaleControllerScope(
+          controller: LocaleController(),
+          child: MaterialApp(
+            theme: buildOdoLightTheme(),
+            home: RoutePlannerPage(
+              authController: auth,
+              routingApi: api,
+              initialCenter: start,
+              initialStart: hasGps ? start : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search destination'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Unknown street 9999');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No matching place or address found. Try the local spelling or add the city.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), 'Minsk');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Minsk'));
+      await tester.pumpAndSettle();
+      if (!hasGps) {
+        expect(plans, 0);
+        expect(
+          find.text('Tap the map to set your starting point.'),
+          findsOneWidget,
+        );
+        final mapCenter = tester.getCenter(find.byType(FlutterMap));
+        await tester.tapAt(mapCenter + const Offset(45, 0));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+      }
+      expect(plans, 1);
+      expect(routeLocations, hasLength(2));
+      expect(routeLocations!.last, finish);
+      if (hasGps) {
+        expect(routeLocations!.first, {
+          'lat': start.latitude,
+          'lon': start.longitude,
+        });
+      }
+      expect(find.byType(PolylineLayer), findsOneWidget);
+
+      final routePicker = find.byType(DropdownButtonFormField<RouteProfile>);
+      await tester.ensureVisible(routePicker);
+      await tester.tap(routePicker);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Fastest ·'), findsWidgets);
+      expect(find.textContaining('Bike-oriented ·'), findsWidgets);
+      expect(find.textContaining('Hybrid ·'), findsWidgets);
+      await tester.tap(find.textContaining('Fastest ·').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save route'));
+      await tester.tap(find.text('Save route'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Ride to Minsk');
+      await tester.tap(find.widgetWithText(TextButton, 'Save route'));
+      await tester.pumpAndSettle();
+      expect(savedProfile, 'fastest');
+      expect(plans, 1);
+    });
+  }
 
   for (final shareSucceeds in [true, false]) {
     testWidgets(

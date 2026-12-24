@@ -14,6 +14,25 @@ class RoutePoint {
   );
 }
 
+class DestinationMatch {
+  const DestinationMatch({
+    required this.label,
+    required this.context,
+    required this.point,
+  });
+
+  factory DestinationMatch.fromJson(Map<String, dynamic> json) =>
+      DestinationMatch(
+        label: json['label'] as String,
+        context: json['context'] as String,
+        point: RoutePoint.fromJson(json['point'] as Map<String, dynamic>),
+      );
+
+  final String label;
+  final String context;
+  final RoutePoint point;
+}
+
 class RouteManeuver {
   const RouteManeuver({
     required this.instruction,

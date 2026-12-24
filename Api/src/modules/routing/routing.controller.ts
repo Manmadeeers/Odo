@@ -29,9 +29,15 @@ import {
 } from './dto/export-route.dto.js';
 import { saveRouteSchema, type SaveRouteDto } from './dto/save-route.dto.js';
 import { shareRouteSchema, type ShareRouteDto } from './dto/share-route.dto.js';
+import {
+  searchDestinationsSchema,
+  type SearchDestinationsDto,
+} from './dto/search-destinations.dto.js';
+import { DestinationSearchService } from './destination-search.service.js';
 import { RoutingService } from './routing.service.js';
 import type {
   RouteAlternative,
+  DestinationMatch,
   RoutePreview,
   SavedRouteSummary,
   SavedRouteDetail,
@@ -41,7 +47,19 @@ import type {
 @Controller('routes')
 @UseGuards(AccessTokenGuard)
 export class RoutingController {
-  constructor(private readonly routingService: RoutingService) {}
+  constructor(
+    private readonly routingService: RoutingService,
+    private readonly destinationSearch: DestinationSearchService,
+  ) {}
+
+  @Post('destinations/search')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  searchDestinations(
+    @Body({ schema: searchDestinationsSchema }) input: SearchDestinationsDto,
+  ): Promise<DestinationMatch[]> {
+    return this.destinationSearch.search(input);
+  }
 
   @Get('saved')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

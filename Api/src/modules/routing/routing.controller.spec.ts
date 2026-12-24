@@ -1,4 +1,5 @@
 import type { FastifyReply } from 'fastify';
+import type { DestinationSearchService } from './destination-search.service.js';
 import { createRouteAlternativesSchema } from './dto/create-route.dto.js';
 import { exportRouteSchema } from './dto/export-route.dto.js';
 import { saveRouteSchema } from './dto/save-route.dto.js';
@@ -17,9 +18,10 @@ describe('RoutingController', () => {
       contentType: 'application/gpx+xml; charset=utf-8',
       filename: 'morning-ride.gpx',
     });
-    const controller = new RoutingController({
-      createGpxExport,
-    } as unknown as RoutingService);
+    const controller = new RoutingController(
+      { createGpxExport } as unknown as RoutingService,
+      {} as DestinationSearchService,
+    );
     const reply = { header: vi.fn() };
     reply.header.mockReturnValue(reply);
 

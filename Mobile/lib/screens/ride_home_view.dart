@@ -928,8 +928,8 @@ class RideHomeViewState extends State<RideHomeView>
 
   Future<void> previewRoute(SavedRoute route) => _loadPlannedRoute(route);
 
-  LatLng get plannerCenter =>
-      _currentPoint == null ? _fallbackCenter : _latLng(_currentPoint!);
+  LatLng? get plannerStart =>
+      _currentPoint == null ? null : _latLng(_currentPoint!);
 
   void _startClock() {
     _clock?.cancel();
