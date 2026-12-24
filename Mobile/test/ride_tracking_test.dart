@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:odo_mobile/api/activities_api.dart';
 import 'package:odo_mobile/api/routing_api.dart';
 import 'package:odo_mobile/auth/auth_controller.dart';
 import 'package:odo_mobile/auth/auth_models.dart';
@@ -30,6 +31,20 @@ class _AuthController extends AuthController {
   @override
   AuthenticatedUser get user =>
       const AuthenticatedUser(id: 'rider', email: 'rider@example.com');
+
+  @override
+  Future<T> runAuthenticated<T>(Future<T> Function(String) action) =>
+      action('ride-test-token');
+}
+
+class _ActivitiesApi extends ActivitiesApi {
+  final uploadedRides = <CompletedRide>[];
+
+  @override
+  Future<String> create(String accessToken, CompletedRide ride) async {
+    uploadedRides.add(ride);
+    return 'synced-ride';
+  }
 }
 
 class _HeadingService implements HeadingService {
@@ -55,9 +70,7 @@ class _LocationService extends LocationService {
 }
 
 void main() {
-  testWidgets('records movement and reconnects a silent GPS stream', (
-    tester,
-  ) async {
+  testWidgets('refreshes saved routes after recording a ride', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(400, 800);
@@ -76,6 +89,8 @@ void main() {
     final location = _LocationService(point(53.9, 60));
     final store = ActivityStore(userId: 'rider');
     final auth = _AuthController();
+    final activitiesApi = _ActivitiesApi();
+    var routeRefreshes = 0;
     addTearDown(auth.dispose);
 
     await tester.pumpWidget(
@@ -89,7 +104,8 @@ void main() {
               routes: const [],
               routesLoading: false,
               routesError: null,
-              onRefreshRoutes: () async {},
+              onRefreshRoutes: () async => routeRefreshes++,
+              activitiesApi: activitiesApi,
               headingService: _HeadingService(),
               locationService: location,
             ),
@@ -138,6 +154,16 @@ void main() {
     await tester.pump(const Duration(seconds: 25));
     expect(location.streams, hasLength(2));
     expect(location.streams.last.hasListener, isFalse);
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finish ride'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ride saved'), findsOneWidget);
+    expect(activitiesApi.uploadedRides.single.plannedRouteId, isNull);
+    expect((await store.loadCompleted()).single.isSynced, isTrue);
+    expect(routeRefreshes, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     for (final stream in location.streams) {

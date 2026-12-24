@@ -281,8 +281,8 @@ const _russian = <String, String>{
   'No saved routes yet': 'Сохранённых маршрутов пока нет',
   'Routes you save in Odo will appear here, ready for your next ride.':
       'Сохранённые в Odo маршруты появятся здесь и будут готовы к поездке.',
-  'Routes saved from the planner live here.':
-      'Здесь находятся маршруты, сохранённые в планировщике.',
+  'Your planned routes and synced recorded rides.':
+      'Ваши запланированные маршруты и синхронизированные записи поездок.',
   'Delete route': 'Удалить маршрут',
   'View “{name}” on the map': 'Показать маршрут «{name}» на карте',
   'Open map': 'Открыть карту',

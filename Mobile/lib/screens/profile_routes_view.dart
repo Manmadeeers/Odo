@@ -77,7 +77,7 @@ class ProfileRoutesView extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          Text(context.tr('Routes saved from the planner live here.')),
+          Text(context.tr('Your planned routes and synced recorded rides.')),
           const SizedBox(height: 20),
           for (final route in routes) ...[
             _SavedRouteCard(
