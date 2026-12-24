@@ -1856,6 +1856,77 @@
   letter-spacing: -0.035em;
 }
 
+.destination-search {
+  margin-top: 1rem;
+}
+
+.destination-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.destination-search-controls input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.destination-search-controls .button,
+.destination-start .button {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+}
+
+.destination-results {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  list-style: none;
+}
+
+.destination-results li + li {
+  border-top: 1px solid var(--line);
+}
+
+.destination-results button {
+  display: grid;
+  width: 100%;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-radius: inherit;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.destination-results button:hover:not(:disabled) {
+  background: var(--paper);
+}
+
+.destination-results small,
+.destination-start p {
+  color: var(--ink-soft);
+}
+
+.destination-attribution {
+  display: inline-block;
+  margin-top: 0.4rem;
+  color: var(--link);
+  font-size: 0.7rem;
+}
+
+.destination-start {
+  margin-top: 0.75rem;
+}
+
+.destination-start p {
+  margin: 0 0 0.5rem;
+  font-size: 0.84rem;
+}
+
 .text-button,
 .waypoint-remove {
   border: 0;

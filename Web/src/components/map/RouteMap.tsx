@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { latLngBounds } from 'leaflet'
 import {
   CircleMarker,
@@ -21,6 +21,7 @@ interface RouteMapProps {
     isSelected: boolean
   }>
   waypoints: RouteLocation[]
+  focusPoint?: RouteLocation
   onAddWaypoint: (location: RouteLocation) => void
   onSelectRoute: (profile: RouteProfile) => void
 }
@@ -37,11 +38,20 @@ function MapClickHandler({
   return null
 }
 
-function RouteFitter({ coordinates }: { coordinates: RouteLocation[] }) {
+function RouteFitter({
+  coordinates,
+  focusPoint,
+}: {
+  coordinates: RouteLocation[]
+  focusPoint?: RouteLocation
+}) {
   const map = useMap()
 
   useEffect(() => {
-    if (coordinates.length < 2) return
+    if (coordinates.length < 2) {
+      if (focusPoint) map.panTo([focusPoint.lat, focusPoint.lon])
+      return
+    }
 
     map.fitBounds(
       latLngBounds(
@@ -49,7 +59,7 @@ function RouteFitter({ coordinates }: { coordinates: RouteLocation[] }) {
       ),
       { padding: [45, 45] },
     )
-  }, [coordinates, map])
+  }, [coordinates, focusPoint, map])
 
   return null
 }
@@ -57,11 +67,15 @@ function RouteFitter({ coordinates }: { coordinates: RouteLocation[] }) {
 export function RouteMap({
   routes,
   waypoints,
+  focusPoint,
   onAddWaypoint,
   onSelectRoute,
 }: RouteMapProps) {
   const { t } = useLocale()
-  const allRouteCoordinates = routes.flatMap((route) => route.coordinates)
+  const allRouteCoordinates = useMemo(
+    () => routes.flatMap((route) => route.coordinates),
+    [routes],
+  )
   const orderedRoutes = [...routes].sort(
     (first, second) => Number(first.isSelected) - Number(second.isSelected),
   )
@@ -84,13 +98,14 @@ export function RouteMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapClickHandler onAddWaypoint={onAddWaypoint} />
-      <RouteFitter coordinates={allRouteCoordinates} />
+      <RouteFitter coordinates={allRouteCoordinates} focusPoint={focusPoint} />
 
       {orderedRoutes.map(
         (route) =>
           route.coordinates.length > 1 && (
             <Polyline
               key={route.profile}
+              bubblingMouseEvents={false}
               positions={route.coordinates.map(
                 ({ lat, lon }): [number, number] => [lat, lon],
               )}

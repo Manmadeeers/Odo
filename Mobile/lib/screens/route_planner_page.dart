@@ -10,8 +10,10 @@ import '../routing/polyline6.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
 import '../widgets/validators.dart';
+import 'destination_search_page.dart';
 
 typedef RouteCreationResult = ({SavedRoute route, bool sharingFailed});
+typedef _MappedRoute = ({RoutePreview preview, List<List<LatLng>> segments});
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({
@@ -19,11 +21,13 @@ class RoutePlannerPage extends StatefulWidget {
     required this.authController,
     required this.routingApi,
     required this.initialCenter,
+    this.initialStart,
   });
 
   final AuthController authController;
   final RoutingApi routingApi;
   final LatLng initialCenter;
+  final LatLng? initialStart;
 
   @override
   State<RoutePlannerPage> createState() => _RoutePlannerPageState();
@@ -34,14 +38,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _mapController = MapController();
   final _waypoints = <LatLng>[];
   RouteProfile _profile = RouteProfile.hybrid;
-  RoutePreview? _preview;
-  List<List<LatLng>> _segments = const [];
+  String? _destination;
+  Map<RouteProfile, _MappedRoute> _routes = const {};
   bool _isPlanning = false;
   bool _isSaving = false;
   String? _error;
 
   bool get _busy => _isPlanning || _isSaving;
   bool get _canPlan => _waypoints.toSet().length >= 2;
+  RoutePreview? get _preview => _routes[_profile]?.preview;
+  List<List<LatLng>> get _segments => _routes[_profile]?.segments ?? const [];
 
   List<RoutePoint> get _locations => _waypoints
       .map(
@@ -54,15 +60,64 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     if (_busy) return;
     setState(() {
       edit();
-      _preview = null;
-      _segments = const [];
+      _routes = const {};
       _error = null;
     });
   }
 
-  void _addWaypoint(LatLng point) {
+  Future<void> _addWaypoint(LatLng point) async {
     if (_busy || _waypoints.length >= _maxWaypoints) return;
-    _editWaypoints(() => _waypoints.add(point));
+    final needsStart = _destination != null && _waypoints.length == 1;
+    _editWaypoints(() {
+      final index = _destination == null
+          ? _waypoints.length
+          : _waypoints.length - 1;
+      _waypoints.insert(index, point);
+    });
+    if (needsStart) await _planToDestination();
+  }
+
+  Future<void> _chooseDestination() async {
+    final destination = await Navigator.of(context).push<DestinationMatch>(
+      MaterialPageRoute(
+        builder: (_) => DestinationSearchPage(
+          authController: widget.authController,
+          routingApi: widget.routingApi,
+        ),
+      ),
+    );
+    if (destination == null || !mounted || _busy) return;
+    final point = LatLng(
+      destination.point.latitude,
+      destination.point.longitude,
+    );
+    _editWaypoints(() {
+      if (_destination != null || _waypoints.length > 1) {
+        _waypoints.removeLast();
+      }
+      final start = widget.initialStart;
+      if (_waypoints.isEmpty && start != null && start != point) {
+        _waypoints.add(start);
+      }
+      _waypoints.add(point);
+      _destination = destination.label;
+    });
+    if (_waypoints.length == 1) {
+      _mapController.move(point, _mapController.camera.zoom);
+    } else {
+      await _planToDestination();
+    }
+  }
+
+  Future<void> _planToDestination() async {
+    if (!_canPlan) {
+      setState(() {
+        _waypoints.removeAt(0);
+        _error = 'Choose a starting point different from the destination.';
+      });
+      return;
+    }
+    await _plan();
   }
 
   Future<void> _plan() async {
@@ -72,42 +127,65 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _error = null;
     });
     try {
-      final preview = await widget.authController.runAuthenticated(
-        (token) => widget.routingApi.preview(
-          accessToken: token,
-          locations: _locations,
-          routeProfile: _profile,
-        ),
-      );
-      final segments = preview.legs
-          .map(
-            (leg) => decodePolyline6(leg.encodedPolyline)
-                .map((point) => LatLng(point.latitude, point.longitude))
-                .toList(growable: false),
-          )
-          .toList(growable: false);
-      final points = segments.expand((segment) => segment).toList();
-      if (points.length < 2) {
-        throw const FormatException(
-          'The Odo server returned an invalid route.',
-        );
-      }
-      if (!mounted) return;
-      setState(() {
-        _preview = preview;
-        _segments = segments;
+      final previews = await widget.authController
+          .runAuthenticated<Map<RouteProfile, RoutePreview>>((token) async {
+            if (_destination != null) {
+              return widget.routingApi.alternatives(
+                accessToken: token,
+                locations: _locations,
+              );
+            }
+            final preview = await widget.routingApi.preview(
+              accessToken: token,
+              locations: _locations,
+              routeProfile: _profile,
+            );
+            return {_profile: preview};
+          });
+      final routes = previews.map((profile, preview) {
+        final segments = preview.legs
+            .map(
+              (leg) => decodePolyline6(leg.encodedPolyline)
+                  .map((point) => LatLng(point.latitude, point.longitude))
+                  .toList(growable: false),
+            )
+            .toList(growable: false);
+        if (segments.expand((segment) => segment).length < 2) {
+          throw const FormatException(
+            'The Odo server returned an invalid route.',
+          );
+        }
+        return MapEntry(profile, (preview: preview, segments: segments));
       });
-      _mapController.fitCamera(
-        CameraFit.coordinates(
-          coordinates: points,
-          padding: const EdgeInsets.all(38),
-          maxZoom: 16,
-        ),
-      );
+      if (!mounted) return;
+      setState(() => _routes = routes);
+      _fitPreview();
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));
     } finally {
       if (mounted) setState(() => _isPlanning = false);
+    }
+  }
+
+  void _fitPreview() {
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: _segments
+            .expand((segment) => segment)
+            .toList(growable: false),
+        padding: const EdgeInsets.all(38),
+        maxZoom: 16,
+      ),
+    );
+  }
+
+  void _selectProfile(RouteProfile? profile) {
+    if (profile == null || profile == _profile) return;
+    if (_routes.containsKey(profile)) {
+      setState(() => _profile = profile);
+      _fitPreview();
+    } else {
+      _editWaypoints(() => _profile = profile);
     }
   }
 
@@ -157,6 +235,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     RouteProfile.hybrid => 'Hybrid',
   };
 
+  String _profileOption(BuildContext context, RouteProfile profile) {
+    final label = context.tr(_profileLabel(profile));
+    final preview = _routes[profile]?.preview;
+    if (_routes.length < 2 || preview == null) return label;
+    final russian = context.appLocale == AppLocale.ru;
+    return '$label · ${formatDistance(preview.distanceMeters, russian: russian)} · ${formatDuration(preview.durationSeconds, russian: russian)}';
+  }
+
   @override
   void dispose() {
     _mapController.dispose();
@@ -175,6 +261,24 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         body: SafeArea(
           child: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _chooseDestination,
+                    icon: const Icon(Icons.search_rounded),
+                    label: Text(
+                      _destination ?? context.tr('Search destination'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ),
               Expanded(
                 child: FlutterMap(
                   mapController: _mapController,
@@ -269,26 +373,37 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               tooltip: context.tr('Undo last point'),
                               onPressed: _busy || _waypoints.isEmpty
                                   ? null
-                                  : () => _editWaypoints(_waypoints.removeLast),
+                                  : () => _editWaypoints(() {
+                                      _waypoints.removeLast();
+                                      _destination = null;
+                                    }),
                               icon: const Icon(Icons.undo_rounded),
                             ),
                             IconButton(
                               tooltip: context.tr('Clear points'),
                               onPressed: _busy || _waypoints.isEmpty
                                   ? null
-                                  : () => _editWaypoints(_waypoints.clear),
+                                  : () => _editWaypoints(() {
+                                      _waypoints.clear();
+                                      _destination = null;
+                                    }),
                               icon: const Icon(Icons.delete_sweep_outlined),
                             ),
                           ],
                         ),
                         Text(
                           context.tr(
-                            'Tap the map to add route points in order.',
+                            _destination == null
+                                ? 'Tap the map to add route points in order.'
+                                : _waypoints.length == 1
+                                ? 'Tap the map to set your starting point.'
+                                : 'Tap the map to add stops before the destination.',
                           ),
                         ),
                         const SizedBox(height: 10),
                         DropdownButtonFormField<RouteProfile>(
                           initialValue: _profile,
+                          isExpanded: true,
                           decoration: InputDecoration(
                             labelText: context.tr('Route preference'),
                             isDense: true,
@@ -297,16 +412,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             for (final profile in RouteProfile.values)
                               DropdownMenuItem(
                                 value: profile,
-                                child: Text(context.tr(_profileLabel(profile))),
+                                child: Text(
+                                  _profileOption(context, profile),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                           ],
-                          onChanged: _busy
-                              ? null
-                              : (profile) {
-                                  if (profile != null) {
-                                    _editWaypoints(() => _profile = profile);
-                                  }
-                                },
+                          onChanged: _busy ? null : _selectProfile,
                         ),
                         if (preview != null) ...[
                           const SizedBox(height: 10),

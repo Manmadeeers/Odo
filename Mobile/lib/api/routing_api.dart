@@ -13,6 +13,55 @@ class RoutingApi {
 
   final http.Client _client;
 
+  Future<List<DestinationMatch>> searchDestinations({
+    required String accessToken,
+    required String query,
+    required String locale,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/routes/destinations/search',
+      accessToken: accessToken,
+      body: {'query': query, 'locale': locale},
+    );
+    try {
+      return (_decodeBody(response.body) as List<dynamic>)
+          .map(
+            (item) => DestinationMatch.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(growable: false);
+    } on Object {
+      throw const ApiException(
+        0,
+        'Destination search is temporarily unavailable. Try again.',
+      );
+    }
+  }
+
+  Future<Map<RouteProfile, RoutePreview>> alternatives({
+    required String accessToken,
+    required List<RoutePoint> locations,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/routes/alternatives',
+      accessToken: accessToken,
+      body: {'locations': locations.map((point) => point.toJson()).toList()},
+    );
+    try {
+      final routes = <RouteProfile, RoutePreview>{};
+      for (final item in _decodeBody(response.body) as List<dynamic>) {
+        final route = item as Map<String, dynamic>;
+        routes[RouteProfile.values.byName(route['profile'] as String)] =
+            RoutePreview.fromJson(route);
+      }
+      if (routes.length == RouteProfile.values.length) return routes;
+    } on Object {
+      // An incomplete response cannot offer all of the route choices.
+    }
+    throw const ApiException(0, 'The Odo server returned an invalid route.');
+  }
+
   Future<RoutePreview> preview({
     required String accessToken,
     required List<RoutePoint> locations,

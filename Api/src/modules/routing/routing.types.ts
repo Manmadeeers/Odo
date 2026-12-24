@@ -12,6 +12,12 @@ export interface RouteLocation {
   lon: number;
 }
 
+export interface DestinationMatch {
+  label: string;
+  context: string;
+  point: RouteLocation;
+}
+
 export interface RouteLeg {
   distanceMeters: number;
   durationSeconds: number;

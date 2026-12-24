@@ -141,14 +141,14 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   }
 
   Future<void> _createRoute() async {
+    final start = _rideHomeKey.currentState?.plannerStart;
     final result = await Navigator.of(context).push<RouteCreationResult>(
       MaterialPageRoute(
         builder: (_) => RoutePlannerPage(
           authController: widget.authController,
           routingApi: _routingApi,
-          initialCenter:
-              _rideHomeKey.currentState?.plannerCenter ??
-              const LatLng(53.9006, 27.5590),
+          initialCenter: start ?? const LatLng(53.9006, 27.5590),
+          initialStart: start,
         ),
       ),
     );
