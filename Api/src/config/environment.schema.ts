@@ -42,6 +42,12 @@ export const environmentSchema = z
     PHOTON_URL: z
       .url({ protocol: /^https?$/ })
       .default('https://photon.komoot.io'),
+    PHOTON_COUNTRY_CODE: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/)
+      .toUpperCase()
+      .default('BY'),
   })
   .refine(
     ({ MAIL_USER, MAIL_PASSWORD }) =>

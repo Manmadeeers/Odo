@@ -240,6 +240,10 @@ VALHALLA_SERVER_THREADS=2
 Changing the tile source or enabling elevation may cause Valhalla to download
 additional data and rebuild its routing graph.
 
+Destination search uses `PHOTON_URL` and defaults to `PHOTON_COUNTRY_CODE=BY`.
+The country filter applies regardless of the query language. Search matches
+depend on the names and translations available in the Photon index.
+
 ## Migrations
 
 After changing an entity, generate and review a migration:

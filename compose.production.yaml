@@ -76,6 +76,7 @@ services:
       VALHALLA_URL: http://valhalla:8002
       VALHALLA_TIMEOUT_MS: ${VALHALLA_TIMEOUT_MS:-10000}
       PHOTON_URL: ${PHOTON_URL:-https://photon.komoot.io}
+      PHOTON_COUNTRY_CODE: ${PHOTON_COUNTRY_CODE:-BY}
     expose:
       - "3000"
     networks:
