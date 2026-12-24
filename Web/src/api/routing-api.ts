@@ -5,6 +5,12 @@ export interface RouteLocation {
   lon: number
 }
 
+export interface DestinationMatch {
+  label: string
+  context: string
+  point: RouteLocation
+}
+
 export interface RouteManeuver {
   instruction: string
   distanceMeters: number
@@ -68,6 +74,14 @@ function authenticatedHeaders(accessToken: string) {
 }
 
 export const routingApi = {
+  searchDestinations(accessToken: string, query: string, locale: 'en' | 'ru') {
+    return apiRequest<DestinationMatch[]>('/routes/destinations/search', {
+      method: 'POST',
+      headers: authenticatedHeaders(accessToken),
+      body: JSON.stringify({ query, locale }),
+    })
+  },
+
   preview(
     accessToken: string,
     locations: RouteLocation[],

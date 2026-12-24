@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   routingApi,
+  type DestinationMatch,
   type RouteLocation,
   type RoutePreview,
   type RouteProfile,
 } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/app/AppHeader'
+import { DestinationSearch } from '../components/map/DestinationSearch'
 import { RouteMap } from '../components/map/RouteMap'
 import { FormStatus } from '../components/ui/FormStatus'
 import { getErrorMessage } from '../lib/forms'
@@ -37,6 +39,8 @@ const ROUTE_HINT_KEYS = {
   bike: 'planner.bikeRouteHint',
   hybrid: 'planner.hybridRouteHint',
 } as const
+
+const MAX_WAYPOINTS = 25
 
 function decodeRoute(preview: RoutePreview) {
   const coordinates: RouteLocation[] = []
@@ -73,7 +77,10 @@ function allWaypointsOverlap(waypoints: RouteLocation[]) {
 export function RoutePlannerPage() {
   const { runAuthenticated } = useAuth()
   const { locale, t, localizeMessage } = useLocale()
-  const [waypoints, setWaypoints] = useState<RouteLocation[]>([])
+  const [mapPoints, setMapPoints] = useState<RouteLocation[]>([])
+  const [destination, setDestination] = useState<DestinationMatch | null>(null)
+  const [isLocating, setIsLocating] = useState(false)
+  const locationRequest = useRef<symbol | null>(null)
   const [plannedRoutes, setPlannedRoutes] = useState<PlannedRoute[]>([])
   const [selectedProfile, setSelectedProfile] =
     useState<RouteProfile>('fastest')
@@ -90,42 +97,123 @@ export function RoutePlannerPage() {
     [plannedRoutes, selectedProfile],
   )
   const routeName = customRouteName ?? t('planner.defaultName')
+  const isBusy = isPlanning || isSaving || isExporting
+  const needsStart = destination !== null && mapPoints.length === 0
+  const waypoints = useMemo(
+    () => (destination ? [...mapPoints, destination.point] : mapPoints),
+    [mapPoints, destination],
+  )
 
   const canPlan =
-    waypoints.length >= 2 && !allWaypointsOverlap(waypoints) && !isPlanning
+    waypoints.length >= 2 && !allWaypointsOverlap(waypoints) && !isBusy
+  const mapRoutes = useMemo(
+    () =>
+      plannedRoutes.map((route) => ({
+        profile: route.profile,
+        coordinates: route.coordinates,
+        color: ROUTE_COLORS[route.profile],
+        isSelected: route.profile === selectedProfile,
+      })),
+    [plannedRoutes, selectedProfile],
+  )
   const waypointLabels = useMemo(
     () =>
       waypoints.map((_, index) => {
+        if (destination && index === waypoints.length - 1) {
+          return t('planner.finish')
+        }
         if (index === 0) return t('planner.start')
         if (index === waypoints.length - 1) return t('planner.finish')
         return t('planner.stop', { number: index })
       }),
-    [t, waypoints],
+    [t, waypoints, destination],
   )
 
+  useEffect(() => {
+    return () => {
+      locationRequest.current = null
+    }
+  }, [])
+
   function invalidatePlan() {
+    locationRequest.current = null
+    setIsLocating(false)
     setPlannedRoutes([])
     setIsSaved(false)
     setStatus(null)
   }
 
   function addWaypoint(location: RouteLocation) {
-    if (waypoints.length >= 25) {
+    if (isBusy) return
+    if (waypoints.length >= MAX_WAYPOINTS) {
       setError(t('planner.maxPoints'))
       return
     }
 
-    const nextWaypoints = [...waypoints, location]
-    setWaypoints(nextWaypoints)
+    const nextPoints = [...mapPoints, location]
+    const nextWaypoints = destination
+      ? [...nextPoints, destination.point]
+      : nextPoints
     invalidatePlan()
+    if (needsStart && allWaypointsOverlap(nextWaypoints)) {
+      setError(t('planner.pointsOverlap'))
+      return
+    }
+    setMapPoints(nextPoints)
     setError(
       allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
+    )
+    if (needsStart) void planRoute(nextWaypoints)
+  }
+
+  function chooseDestination(match: DestinationMatch) {
+    if (isBusy) return
+    // Replace a manually placed finish, preserving the start and stops.
+    const nextPoints =
+      !destination && mapPoints.length > 1 ? mapPoints.slice(0, -1) : mapPoints
+    const nextWaypoints = [...nextPoints, match.point]
+    const overlaps = allWaypointsOverlap(nextWaypoints)
+    invalidatePlan()
+    setMapPoints(overlaps ? [] : nextPoints)
+    setDestination(match)
+    setError(overlaps ? t('planner.pointsOverlap') : null)
+    if (nextPoints.length > 0 && !overlaps) void planRoute(nextWaypoints)
+  }
+
+  function useMyLocation() {
+    if (isBusy || isLocating || !needsStart) return
+    if (!navigator.geolocation) {
+      setError(t('planner.locationError'))
+      return
+    }
+
+    const request = Symbol()
+    locationRequest.current = request
+    setIsLocating(true)
+    setError(null)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (locationRequest.current !== request) return
+        addWaypoint({ lat: coords.latitude, lon: coords.longitude })
+      },
+      () => {
+        if (locationRequest.current !== request) return
+        locationRequest.current = null
+        setIsLocating(false)
+        setError(t('planner.locationError'))
+      },
+      { maximumAge: 60_000, timeout: 10_000 },
     )
   }
 
   function removeWaypoint(index: number) {
+    if (isBusy) return
     const nextWaypoints = waypoints.filter((_, position) => position !== index)
-    setWaypoints(nextWaypoints)
+    if (destination && index === waypoints.length - 1) {
+      setDestination(null)
+    } else {
+      setMapPoints(mapPoints.filter((_, position) => position !== index))
+    }
     invalidatePlan()
     setError(
       allWaypointsOverlap(nextWaypoints) ? t('planner.pointsOverlap') : null,
@@ -133,19 +221,21 @@ export function RoutePlannerPage() {
   }
 
   function clearRoute() {
-    setWaypoints([])
-    setPlannedRoutes([])
-    setStatus(null)
+    if (isBusy) return
+    setMapPoints([])
+    setDestination(null)
+    invalidatePlan()
     setError(null)
   }
 
-  async function planRoute() {
-    if (waypoints.length < 2) {
+  async function planRoute(points: RouteLocation[]) {
+    if (isBusy) return
+    if (points.length < 2) {
       setError(t('planner.needPoints'))
       return
     }
 
-    if (allWaypointsOverlap(waypoints)) {
+    if (allWaypointsOverlap(points)) {
       setError(t('planner.pointsOverlap'))
       return
     }
@@ -156,7 +246,7 @@ export function RoutePlannerPage() {
 
     try {
       const alternatives = await runAuthenticated((accessToken) =>
-        routingApi.alternatives(accessToken, waypoints),
+        routingApi.alternatives(accessToken, points),
       )
       setPlannedRoutes(
         alternatives.map((preview) => ({
@@ -176,9 +266,15 @@ export function RoutePlannerPage() {
     }
   }
 
+  function selectProfile(profile: RouteProfile) {
+    if (isBusy || profile === selectedProfile) return
+    setSelectedProfile(profile)
+    setIsSaved(false)
+  }
+
   async function exportRoute() {
     const trimmedName = routeName.trim()
-    if (!plannedRoute || !trimmedName) return
+    if (isBusy || !plannedRoute || !trimmedName) return
 
     setIsExporting(true)
     setError(null)
@@ -210,7 +306,7 @@ export function RoutePlannerPage() {
 
   async function saveRoute() {
     const trimmedName = routeName.trim()
-    if (!plannedRoute || !trimmedName || isSaved) return
+    if (isBusy || !plannedRoute || !trimmedName || isSaved) return
 
     setIsSaving(true)
     setError(null)
@@ -256,12 +352,29 @@ export function RoutePlannerPage() {
                 <button
                   className="text-button"
                   type="button"
+                  disabled={isBusy}
                   onClick={clearRoute}
                 >
                   {t('planner.clear')}
                 </button>
               )}
             </div>
+
+            <DestinationSearch disabled={isBusy} onSelect={chooseDestination} />
+
+            {needsStart && (
+              <div className="destination-start">
+                <p>{t('planner.destinationChooseStart')}</p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={isBusy || isLocating}
+                  onClick={useMyLocation}
+                >
+                  {t(isLocating ? 'planner.locating' : 'planner.useLocation')}
+                </button>
+              </div>
+            )}
 
             {waypoints.length === 0 ? (
               <div className="waypoint-empty-state">
@@ -276,12 +389,15 @@ export function RoutePlannerPage() {
                     <span className="waypoint-details">
                       <strong>{waypointLabels[index]}</strong>
                       <small>
-                        {waypoint.lat.toFixed(5)}, {waypoint.lon.toFixed(5)}
+                        {destination && index === waypoints.length - 1
+                          ? destination.label
+                          : `${waypoint.lat.toFixed(5)}, ${waypoint.lon.toFixed(5)}`}
                       </small>
                     </span>
                     <button
                       className="waypoint-remove"
                       type="button"
+                      disabled={isBusy}
                       aria-label={t('planner.remove', {
                         label: waypointLabels[index],
                       })}
@@ -298,7 +414,7 @@ export function RoutePlannerPage() {
               className="button button-primary plan-route-button"
               type="button"
               disabled={!canPlan}
-              onClick={() => void planRoute()}
+              onClick={() => void planRoute(waypoints)}
             >
               {isPlanning ? t('planner.planning') : t('planner.plan')}
             </button>
@@ -330,10 +446,8 @@ export function RoutePlannerPage() {
                       className="route-alternative"
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => {
-                        setSelectedProfile(route.profile)
-                        setIsSaved(false)
-                      }}
+                      disabled={isBusy}
+                      onClick={() => selectProfile(route.profile)}
                     >
                       <span
                         className="route-alternative-color"
@@ -390,6 +504,7 @@ export function RoutePlannerPage() {
                 <input
                   type="text"
                   maxLength={100}
+                  disabled={isBusy}
                   value={routeName}
                   onChange={(event) => {
                     setCustomRouteName(event.target.value)
@@ -401,7 +516,7 @@ export function RoutePlannerPage() {
                 <button
                   className="button button-primary save-route-button"
                   type="button"
-                  disabled={isSaving || isSaved || !routeName.trim()}
+                  disabled={isBusy || isSaved || !routeName.trim()}
                   onClick={() => void saveRoute()}
                 >
                   {isSaving
@@ -413,7 +528,7 @@ export function RoutePlannerPage() {
                 <button
                   className="button button-secondary export-route-button"
                   type="button"
-                  disabled={isExporting || !routeName.trim()}
+                  disabled={isBusy || !routeName.trim()}
                   onClick={() => void exportRoute()}
                 >
                   {isExporting
@@ -433,17 +548,10 @@ export function RoutePlannerPage() {
           </div>
           <RouteMap
             waypoints={waypoints}
-            routes={plannedRoutes.map((route) => ({
-              profile: route.profile,
-              coordinates: route.coordinates,
-              color: ROUTE_COLORS[route.profile],
-              isSelected: route.profile === selectedProfile,
-            }))}
+            focusPoint={needsStart ? destination.point : undefined}
+            routes={mapRoutes}
             onAddWaypoint={addWaypoint}
-            onSelectRoute={(profile) => {
-              setSelectedProfile(profile)
-              setIsSaved(false)
-            }}
+            onSelectRoute={selectProfile}
           />
         </section>
       </div>
