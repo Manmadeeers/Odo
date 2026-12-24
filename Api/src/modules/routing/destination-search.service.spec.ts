@@ -2,13 +2,26 @@ import { ConfigService } from '@nestjs/config';
 import { DestinationSearchService } from './destination-search.service.js';
 import { searchDestinationsSchema } from './dto/search-destinations.dto.js';
 
-const city = { name: 'Минск', city: 'Минск', country: 'Беларусь' };
-const street = { street: 'улица Ленина', city: 'Минск', country: 'Беларусь' };
+const city = {
+  name: 'Минск',
+  city: 'Минск',
+  country: 'Беларусь',
+  countrycode: 'BY',
+};
+const street = {
+  street: 'улица Ленина',
+  city: 'Минск',
+  country: 'Беларусь',
+  countrycode: 'BY',
+};
 const geometry = { type: 'Point', coordinates: [27.56, 53.9] };
 
 describe('DestinationSearchService', () => {
   const service = new DestinationSearchService(
-    new ConfigService({ PHOTON_URL: 'http://photon:2322' }),
+    new ConfigService({
+      PHOTON_URL: 'http://photon:2322',
+      PHOTON_COUNTRY_CODE: 'BY',
+    }),
   );
 
   afterEach(() => {
@@ -29,7 +42,7 @@ describe('DestinationSearchService', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       new URL(
-        'http://photon:2322/api?q=%D0%9C%D0%B8%D0%BD%D1%81%D0%BA&limit=12',
+        'http://photon:2322/api?q=%D0%9C%D0%B8%D0%BD%D1%81%D0%BA&limit=12&countrycode=BY',
       ),
       expect.objectContaining({
         headers: expect.objectContaining({ 'Accept-Language': 'ru,en;q=0.8' }),
@@ -39,6 +52,56 @@ describe('DestinationSearchService', () => {
       { label: 'Минск', context: 'Беларусь', point: { lat: 53.9, lon: 27.56 } },
     ]);
   });
+
+  it.each([
+    ['Гродно', 'ru', 'ru,en;q=0.8'],
+    ['Гродна', 'be', 'be,en;q=0.8'],
+    ['Hrodna', 'en', 'en'],
+  ])(
+    'keeps %s searches in Belarus regardless of the spelling',
+    async (query, locale, acceptLanguage) => {
+      const request = vi.fn().mockResolvedValue(
+        Response.json({
+          features: [
+            { geometry, properties: { name: query, countrycode: 'RU' } },
+            { geometry, properties: { name: query } },
+            {
+              geometry,
+              properties: {
+                name: 'Hrodna',
+                country: 'Belarus',
+                countrycode: 'BY',
+              },
+            },
+          ],
+        }),
+      );
+      vi.stubGlobal('fetch', request);
+
+      const input = searchDestinationsSchema.parse({ query, locale });
+      await expect(service.search(input)).resolves.toEqual([
+        {
+          label: 'Hrodna',
+          context: 'Belarus',
+          point: { lat: 53.9, lon: 27.56 },
+        },
+      ]);
+      const url = new URL('http://photon:2322/api');
+      url.search = new URLSearchParams({
+        q: query,
+        limit: '12',
+        countrycode: 'BY',
+      }).toString();
+      expect(request).toHaveBeenCalledWith(
+        url,
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'Accept-Language': acceptLanguage,
+          }),
+        }),
+      );
+    },
+  );
 
   it('returns an empty result for a missing house number instead of suggesting a nearby point', async () => {
     vi.stubGlobal(

@@ -22,6 +22,7 @@ const photonFeatureSchema = z.object({
     county: z.string().optional(),
     state: z.string().optional(),
     country: z.string().optional(),
+    countrycode: z.string().optional(),
     postcode: z.string().optional(),
   }),
 });
@@ -35,9 +36,11 @@ const addressNumbers =
 @Injectable()
 export class DestinationSearchService {
   private readonly photonUrl: string;
+  private readonly countryCode: string;
 
   constructor(config: ConfigService) {
     this.photonUrl = config.getOrThrow<string>('PHOTON_URL').replace(/\/$/, '');
+    this.countryCode = config.getOrThrow<string>('PHOTON_COUNTRY_CODE');
   }
 
   async search({
@@ -47,12 +50,13 @@ export class DestinationSearchService {
     const url = new URL(`${this.photonUrl}/api`);
     url.searchParams.set('q', query);
     url.searchParams.set('limit', '12');
+    url.searchParams.set('countrycode', this.countryCode);
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(8_000),
         headers: {
           Accept: 'application/json',
-          'Accept-Language': locale === 'ru' ? 'ru,en;q=0.8' : 'en',
+          'Accept-Language': locale === 'en' ? 'en' : `${locale},en;q=0.8`,
           'User-Agent': 'Odo Bike Tracker (https://github.com/Manmadeeers/Odo)',
         },
       });
@@ -61,6 +65,8 @@ export class DestinationSearchService {
       const requestedNumbers = query.toLowerCase().match(addressNumbers) ?? [];
       const matches = new Map<string, DestinationMatch>();
       for (const { geometry, properties } of features) {
+        if (properties.countrycode?.toUpperCase() !== this.countryCode)
+          continue;
         const {
           name,
           street,
