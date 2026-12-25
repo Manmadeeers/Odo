@@ -26,6 +26,14 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
+  photon:
+    build: ./Photon
+    ports:
+      - "127.0.0.1:2322:2322"
+    volumes:
+      - photon_data:/data
+    restart: unless-stopped
+
   valhalla:
     container_name: odo-valhalla
     image: ghcr.io/valhalla/valhalla-scripted:3.9.2
@@ -48,3 +56,4 @@ services:
 volumes:
   postgres_data:
   valhalla_data:
+  photon_data:

@@ -41,13 +41,7 @@ export const environmentSchema = z
     VALHALLA_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
     PHOTON_URL: z
       .url({ protocol: /^https?$/ })
-      .default('https://photon.komoot.io'),
-    PHOTON_COUNTRY_CODE: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z]{2}$/)
-      .toUpperCase()
-      .default('BY'),
+      .default('http://127.0.0.1:2322'),
   })
   .refine(
     ({ MAIL_USER, MAIL_PASSWORD }) =>

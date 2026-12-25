@@ -1,11 +1,11 @@
 # Odo API
 
-NestJS REST API for Odo, using Fastify, TypeORM, PostgreSQL, PostGIS, and a
-self-hosted Valhalla bicycle-routing service.
+Odo's NestJS REST API uses Fastify, TypeORM, PostgreSQL, and PostGIS.
+Odo hosts Valhalla for bicycle routing and Photon for destination search.
 
 ## Run locally
 
-Start PostgreSQL, Mailpit, and Valhalla from the repository root:
+Start PostgreSQL, Mailpit, Valhalla, and Photon from the repository root:
 
 ```bash
 docker compose up -d
@@ -22,6 +22,9 @@ curl http://127.0.0.1:8002/status
 
 Do not send route requests until the status endpoint responds successfully.
 Subsequent starts reuse the generated tiles.
+
+Photon builds a separate [destination search index](#destination-search)
+on first start. Check its readiness with `curl http://127.0.0.1:2322/status`.
 
 Then start the API:
 
@@ -240,9 +243,43 @@ VALHALLA_SERVER_THREADS=2
 Changing the tile source or enabling elevation may cause Valhalla to download
 additional data and rebuild its routing graph.
 
-Destination search uses `PHOTON_URL` and defaults to `PHOTON_COUNTRY_CODE=BY`.
-The country filter applies regardless of the query language. Search matches
-depend on the names and translations available in the Photon index.
+## Destination search
+
+The Photon service imports the [Belarus JSON extract](https://download1.graphhopper.com/public/europe/belarus/index.html)
+on first start. It indexes Russian, Belarusian, and English names together
+in the persistent `photon_data` volume. The first import takes several minutes.
+Allow for a 3 GiB Java heap during import plus native memory and disk cache.
+The running search service uses a 1 GiB heap limit and reuses the index on restart.
+Existing local installations should set `PHOTON_URL=http://127.0.0.1:2322` in
+`Api/.env` and restart the API. Production Compose uses `http://photon:2322`
+on the private network.
+
+From the repository root, check readiness and the Russian spelling of Mir Castle:
+
+```bash
+docker compose up -d --wait photon
+curl -fsSG http://127.0.0.1:2322/api --data-urlencode 'q=Мирский замок' -d 'countrycode=BY&limit=1&lang=ru'
+```
+
+The same castle in Mir should appear first for `Мірскі замак` and `Mir Castle`.
+The API always requests Belarus and discards results with a missing or foreign
+country code. The app locale selects the preferred display language. Search
+coverage depends on the translations recorded in OpenStreetMap.
+
+Run the API regression tests against the running index from `Api/`:
+
+```bash
+TEST_PHOTON_URL=http://127.0.0.1:2322 npm test -- src/modules/routing/destination-search.service.spec.ts
+```
+
+To refresh the index, stop Photon, remove only the marker from its volume,
+and start it again. Search is unavailable during the import.
+
+```bash
+docker compose stop photon
+docker compose run --rm --no-deps --entrypoint rm photon -f /data/photon_data/.belarus-ru-be-en-ready
+docker compose up -d --wait photon
+```
 
 ## Migrations
 

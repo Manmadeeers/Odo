@@ -30,17 +30,16 @@ const photonFeatureSchema = z.object({
 const photonResponseSchema = z.object({
   features: z.array(photonFeatureSchema),
 });
+const destinationCountry = 'BY';
 const addressNumbers =
   /(?<![\p{L}\p{N}-])\p{Nd}+(?:[/-]\p{Nd}+)*(?:\p{L})?(?![\p{L}\p{N}-])/gu;
 
 @Injectable()
 export class DestinationSearchService {
   private readonly photonUrl: string;
-  private readonly countryCode: string;
 
   constructor(config: ConfigService) {
     this.photonUrl = config.getOrThrow<string>('PHOTON_URL').replace(/\/$/, '');
-    this.countryCode = config.getOrThrow<string>('PHOTON_COUNTRY_CODE');
   }
 
   async search({
@@ -50,7 +49,7 @@ export class DestinationSearchService {
     const url = new URL(`${this.photonUrl}/api`);
     url.searchParams.set('q', query);
     url.searchParams.set('limit', '12');
-    url.searchParams.set('countrycode', this.countryCode);
+    url.searchParams.set('countrycode', destinationCountry);
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(8_000),
@@ -65,7 +64,7 @@ export class DestinationSearchService {
       const requestedNumbers = query.toLowerCase().match(addressNumbers) ?? [];
       const matches = new Map<string, DestinationMatch>();
       for (const { geometry, properties } of features) {
-        if (properties.countrycode?.toUpperCase() !== this.countryCode)
+        if (properties.countrycode?.toUpperCase() !== destinationCountry)
           continue;
         const {
           name,
@@ -101,13 +100,22 @@ export class DestinationSearchService {
           continue;
 
         const addressName = street ?? locality ?? city;
-        const label =
+        const address =
           housenumber && addressName
             ? `${addressName} ${housenumber}`
-            : (name ?? street);
+            : undefined;
+        const label = name || address || street;
         if (!label) continue;
         const context = [
-          ...new Set([locality, district, city, county, state, country]),
+          ...new Set([
+            address,
+            locality,
+            district,
+            city,
+            county,
+            state,
+            country,
+          ]),
         ]
           .filter((part) => part && part !== label)
           .join(', ');

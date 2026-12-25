@@ -49,6 +49,15 @@ services:
       start_period: 20m
     logging: *default-logging
 
+  photon:
+    image: ${ODO_PHOTON_IMAGE:-ghcr.io/manmadeeers/odo-photon}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    volumes:
+      - photon_data:/data
+    networks:
+      - backend
+    logging: *default-logging
+
   api:
     image: ${ODO_API_IMAGE:-ghcr.io/manmadeeers/odo-api}:${IMAGE_TAG:-latest}
     restart: unless-stopped
@@ -75,8 +84,7 @@ services:
       AUTH_CLEANUP_INTERVAL_MINUTES: ${AUTH_CLEANUP_INTERVAL_MINUTES:-60}
       VALHALLA_URL: http://valhalla:8002
       VALHALLA_TIMEOUT_MS: ${VALHALLA_TIMEOUT_MS:-10000}
-      PHOTON_URL: ${PHOTON_URL:-https://photon.komoot.io}
-      PHOTON_COUNTRY_CODE: ${PHOTON_COUNTRY_CODE:-BY}
+      PHOTON_URL: http://photon:2322
     expose:
       - "3000"
     networks:
@@ -86,6 +94,8 @@ services:
         condition: service_healthy
       valhalla:
         condition: service_healthy
+      photon:
+        condition: service_started
     healthcheck:
       test:
         [
@@ -137,3 +147,4 @@ networks:
 volumes:
   postgres_data:
   valhalla_data:
+  photon_data:
