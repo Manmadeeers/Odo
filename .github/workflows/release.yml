@@ -30,6 +30,10 @@ jobs:
             context: ./Api
             dockerfile: ./Api/Dockerfile
             image: ghcr.io/manmadeeers/odo-api
+          - name: Photon
+            context: ./Photon
+            dockerfile: ./Photon/Dockerfile
+            image: ghcr.io/manmadeeers/odo-photon
           - name: Web
             context: .
             dockerfile: ./Nginx/Dockerfile
