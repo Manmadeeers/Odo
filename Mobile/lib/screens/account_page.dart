@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api/routing_api.dart';
+import '../api/territories_api.dart';
 import '../auth/auth_controller.dart';
 import '../i18n/locale_controller.dart';
 import '../routing/routing_models.dart';
@@ -21,6 +22,7 @@ import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
 import 'ride_home_view.dart';
 import 'route_planner_page.dart';
+import 'territories_view.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.authController, this.routingApi});
@@ -34,6 +36,7 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   static const _routeRefreshInterval = Duration(seconds: 15);
+  static const _territoriesIndex = 5;
 
   late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
   final _rideHomeKey = GlobalKey<RideHomeViewState>();
@@ -386,6 +389,11 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             selectedIcon: const Icon(Icons.shield_rounded),
             label: Text(context.tr('Security')),
           ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.layers_outlined),
+            selectedIcon: const Icon(Icons.layers_rounded),
+            label: Text(context.tr('Territories')),
+          ),
         ],
       ),
       appBar: AppBar(
@@ -412,7 +420,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            if (_sectionIndex != 0)
+            if (_sectionIndex != 0 && _sectionIndex != _territoriesIndex)
               Container(
                 width: double.infinity,
                 color: Theme.of(context).colorScheme.surface,
@@ -502,6 +510,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     onRetry: _loadRoutes,
                   ),
                   ProfileSecurityView(authController: widget.authController),
+                  if (_sectionIndex == _territoriesIndex)
+                    TerritoriesView(
+                      load: () => widget.authController.runAuthenticated(
+                        TerritoriesApi.list,
+                      ),
+                    ),
                 ],
               ),
             ),

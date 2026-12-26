@@ -741,8 +741,8 @@ class RideHomeViewState extends State<RideHomeView>
           );
     if (capturedTerritory) {
       return synced
-          ? '$syncMessage ${context.tr('Your new territory is now visible on the web map.')}'
-          : '$syncMessage ${context.tr('The territory will appear on the web map after it syncs.')}';
+          ? '$syncMessage ${context.tr('Open Territories from the menu to see your capture.')}'
+          : '$syncMessage ${context.tr('Your capture will appear in Territories after it syncs.')}';
     }
     if (!followedPlannedRoute) return syncMessage;
     if (!reachedPlannedDestination) {

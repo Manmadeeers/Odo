@@ -76,7 +76,13 @@ void main() {
       expect(find.byKey(const Key('create-route-button')), findsOneWidget);
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationDrawerDestination), findsNWidgets(5));
+      expect(find.byType(NavigationDrawerDestination), findsNWidgets(6));
+      await tester.tap(find.text('Territories'));
+      await tester.pumpAndSettle();
+      expect(find.text('Territories'), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsOneWidget);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('My routes').last);
       await tester.pumpAndSettle();
       expect(find.text('No saved routes yet'), findsOneWidget);

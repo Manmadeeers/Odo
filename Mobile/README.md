@@ -23,6 +23,10 @@ make a relatively round trip finishing in range of minimally 75
 meters of starting point and covering at least 1 square kilometer
 (it's roughly a square 32x32 meters). 
 
+Open **Territories** in the navigation drawer to view synced captures.
+Switch between **All riders** and **Mine**, then tap a zone to see who
+captured it, its area, and the capture date.
+
 ## Run on a physical phone
 
 ### When using a local copy

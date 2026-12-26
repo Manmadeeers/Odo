@@ -378,10 +378,19 @@ const _russian = <String, String>{
   'The planned route is now completed.': 'Маршрут завершён.',
   'The planned route will be completed when the ride syncs.':
       'Маршрут завершится после синхронизации поездки.',
-  'Your new territory is now visible on the web map.':
-      'Новая территория уже видна на веб-карте.',
-  'The territory will appear on the web map after it syncs.':
-      'Территория появится на веб-карте после синхронизации.',
+  'Open Territories from the menu to see your capture.':
+      'Откройте «Территории» в меню, чтобы увидеть свой захват.',
+  'Your capture will appear in Territories after it syncs.':
+      'Захваченная зона появится в разделе «Территории» после синхронизации.',
+  'Territories': 'Территории',
+  'All riders': 'Все',
+  'Mine': 'Мои',
+  'No territories captured yet.': 'Пока нет захваченных территорий.',
+  'You haven’t captured any territories yet.':
+      'У вас пока нет захваченных территорий.',
+  'Could not load territories.': 'Не удалось загрузить территории.',
+  'Your territory': 'Ваша территория',
+  'Tap a territory for details.': 'Нажмите на территорию, чтобы узнать подробности.',
   'Discard this ride?': 'Удалить эту поездку?',
   'The recorded route and ride statistics will be lost.':
       'Записанный путь и статистика поездки будут потеряны.',
