@@ -1117,7 +1117,7 @@
 
 .team-toolbar,
 .team-heading,
-.team-card li {
+.team-roster li {
   display: flex;
   align-items: center;
   gap: 0.8rem;
@@ -1187,18 +1187,18 @@
   flex-basis: 100%;
 }
 
-.team-card ul {
+.team-roster {
   margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.team-card li {
+.team-roster li {
   padding: 0.75rem 0;
   border-top: 1px solid var(--line);
 }
 
-.team-card li strong {
+.team-roster li strong {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1222,6 +1222,57 @@
 
 .team-remove:hover {
   background: var(--danger-bg);
+}
+
+.team-delete {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.rider-search {
+  position: relative;
+}
+
+.rider-search.above .rider-options {
+  top: auto;
+  bottom: calc(100% + 0.3rem);
+}
+
+.rider-options {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  left: 0;
+  max-height: 15rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0.75rem 1.5rem var(--card-shadow);
+  overflow-y: auto;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.rider-options[role='status'],
+.rider-options li {
+  padding: 0.7rem 0.8rem;
+  font-size: 0.92rem;
+}
+
+.rider-options li {
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.rider-options li:hover,
+.rider-options li[aria-selected='true'] {
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .social-feed {

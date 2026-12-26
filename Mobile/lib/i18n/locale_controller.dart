@@ -404,7 +404,16 @@ const _russian = <String, String>{
       'Создайте команду и добавляйте участников по отображаемому имени. Только администратор команды может менять состав.',
   'My teams': 'Мои команды',
   'Team name': 'Название команды',
-  'Exact display name': 'Точное отображаемое имя',
+  'Type at least 2 characters': 'Введите хотя бы 2 символа',
+  'Searching riders…': 'Ищем участников…',
+  'No matching riders.': 'Подходящих участников нет.',
+  'Could not load suggestions.': 'Не удалось загрузить подсказки.',
+  'Delete team': 'Удалить команду',
+  'Only the team admin can delete this team.':
+      'Только администратор команды может удалить её.',
+  'Delete “{team}”?': 'Удалить команду «{team}»?',
+  'This permanently deletes the team and its roster for everyone.':
+      'Команда и её состав будут навсегда удалены для всех участников.',
   'River riders': 'Велоклуб',
   'Add rider': 'Добавить',
   'Create team': 'Создать команду',
@@ -420,8 +429,8 @@ const _russian = <String, String>{
       'У вас уже есть команда с таким названием.',
   'No rider has that display name.':
       'Пользователь с таким отображаемым именем не найден.',
-  'Several riders use that display name. Ask your rider to choose a unique name.':
-      'Это имя используют несколько человек. Попросите участника выбрать уникальное имя.',
+  'Several riders use that display name. Select one from the suggestions.':
+      'Это имя используют несколько человек. Выберите участника из списка.',
   'You are already the team admin.': 'Вы уже администратор этой команды.',
   'This rider is already on the team.': 'Этот участник уже в команде.',
   'The team admin cannot be removed.':

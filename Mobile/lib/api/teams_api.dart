@@ -5,15 +5,26 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import 'api_exception.dart';
 
-class TeamMember {
-  const TeamMember({
-    required this.id,
-    required this.displayName,
-    required this.isAdmin,
-  });
+class RiderSuggestion {
+  const RiderSuggestion({required this.id, required this.displayName});
 
   final String id;
   final String displayName;
+
+  factory RiderSuggestion.fromJson(Map<String, dynamic> json) =>
+      RiderSuggestion(
+        id: json['id'] as String,
+        displayName: json['displayName'] as String,
+      );
+}
+
+class TeamMember extends RiderSuggestion {
+  const TeamMember({
+    required super.id,
+    required super.displayName,
+    required this.isAdmin,
+  });
+
   final bool isAdmin;
 
   factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
@@ -59,16 +70,37 @@ abstract final class TeamsApi {
     return Team.fromJson(data as Map<String, dynamic>);
   }
 
+  static Future<void> delete(String token, String teamId) async {
+    await _request(token, 'DELETE', '/$teamId');
+  }
+
+  static Future<List<RiderSuggestion>> candidates(
+    String token,
+    String teamId,
+    String query,
+  ) async {
+    final data = await _request(
+      token,
+      'GET',
+      '/$teamId/candidates',
+      query: {'q': query},
+    );
+    return (data as List)
+        .map((item) => RiderSuggestion.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
   static Future<Team> add(
     String token,
     String teamId,
-    String displayName,
-  ) async {
+    String displayName, {
+    String? riderId,
+  }) async {
     final data = await _request(
       token,
       'POST',
       '/$teamId/members',
-      body: {'displayName': displayName},
+      body: {'displayName': displayName, 'riderId': ?riderId},
     );
     return Team.fromJson(data as Map<String, dynamic>);
   }
@@ -87,8 +119,11 @@ abstract final class TeamsApi {
     String method,
     String path, {
     Map<String, String>? body,
+    Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}/social/teams$path');
+    final uri = Uri.parse(
+      '${AppConfig.apiBaseUrl}/social/teams$path',
+    ).replace(queryParameters: query);
     final headers = {
       'Authorization': 'Bearer $token',
       'Accept': 'application/json',
@@ -111,6 +146,7 @@ abstract final class TeamsApi {
         message is String ? message : 'Could not update the team. Try again.',
       );
     }
+    if (response.statusCode == 204) return null;
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 }

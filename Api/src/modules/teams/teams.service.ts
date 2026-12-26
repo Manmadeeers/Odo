@@ -9,7 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Raw, type Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity.js';
 import { Team } from './entities/team.entity.js';
-import type { TeamSummary } from './teams.types.js';
+import type { RiderSuggestion, TeamSummary } from './teams.types.js';
 
 function isDuplicate(error: unknown) {
   return (
@@ -54,15 +54,53 @@ export class TeamsService {
     return this.updatedTeam(team.id, userId);
   }
 
+  async delete(userId: string, teamId: string): Promise<void> {
+    const result = await this.teams.delete({ id: teamId, adminId: userId });
+    if (!result.affected) {
+      throw new ForbiddenException('Only the team admin can delete this team.');
+    }
+  }
+
+  async candidates(
+    userId: string,
+    teamId: string,
+    query: string,
+  ): Promise<RiderSuggestion[]> {
+    await this.requireAdmin(userId, teamId);
+    const term = typeof query === 'string' ? query.trim() : '';
+    if (term.length < 2 || term.length > 50) return [];
+
+    // strpos treats % and _ as literal characters and ranks prefixes first.
+    const position = 'strpos(lower(rider.displayName), lower(:term))';
+    const riders = await this.users
+      .createQueryBuilder('rider')
+      .select(['rider.id', 'rider.displayName'])
+      .where('rider.id <> :userId', { userId })
+      .andWhere(
+        'NOT EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = :teamId AND m.user_id = rider.id)',
+        { teamId },
+      )
+      .andWhere(`${position} > 0`, { term })
+      .orderBy(position, 'ASC')
+      .addOrderBy('char_length(rider.displayName)', 'ASC')
+      .addOrderBy('rider.displayName', 'ASC')
+      .addOrderBy('rider.id', 'ASC')
+      .limit(6)
+      .getMany();
+    return riders.map(({ id, displayName }) => ({ id, displayName }));
+  }
+
   async add(
     userId: string,
     teamId: string,
     displayName: string,
+    selectedId?: string,
   ): Promise<TeamSummary> {
     await this.requireAdmin(userId, teamId);
     const matches = await this.users.find({
       select: { id: true },
       where: {
+        ...(selectedId && { id: selectedId }),
         displayName: Raw((column) => `lower(${column}) = lower(:displayName)`, {
           displayName,
         }),
@@ -73,7 +111,7 @@ export class TeamsService {
       throw new NotFoundException('No rider has that display name.');
     if (matches.length > 1)
       throw new ConflictException(
-        'Several riders use that display name. Ask your rider to choose a unique name.',
+        'Several riders use that display name. Select one from the suggestions.',
       );
     const riderId = matches[0].id;
     if (riderId === userId)
