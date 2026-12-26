@@ -3,9 +3,12 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -18,6 +21,7 @@ import {
   createTeamSchema,
   type AddMemberDto,
   type CreateTeamDto,
+  type RiderSuggestion,
   type TeamSummary,
 } from './teams.types.js';
 
@@ -40,6 +44,25 @@ export class TeamsController {
     return this.teams.create(user.id, input.name);
   }
 
+  @Delete(':teamId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  delete(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+  ): Promise<void> {
+    return this.teams.delete(user.id, teamId);
+  }
+
+  @Get(':teamId/candidates')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  candidates(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+    @Query('q') query: string,
+  ): Promise<RiderSuggestion[]> {
+    return this.teams.candidates(user.id, teamId, query);
+  }
+
   @Post(':teamId/members')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   add(
@@ -47,7 +70,7 @@ export class TeamsController {
     @Param('teamId', ParseUUIDPipe) teamId: string,
     @Body({ schema: addMemberSchema }) input: AddMemberDto,
   ): Promise<TeamSummary> {
-    return this.teams.add(user.id, teamId, input.displayName);
+    return this.teams.add(user.id, teamId, input.displayName, input.riderId);
   }
 
   @Delete(':teamId/members/:memberId')

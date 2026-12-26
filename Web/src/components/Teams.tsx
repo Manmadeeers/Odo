@@ -3,6 +3,7 @@ import { teamsApi, type Team, type TeamMember } from '../api/teams-api'
 import { useAuth } from '../auth/useAuth'
 import { useLocale } from '../i18n/useLocale'
 import { getErrorMessage } from '../lib/forms'
+import { AddRiderForm } from './AddRiderForm'
 import { FormStatus } from './ui/FormStatus'
 
 export function Teams() {
@@ -37,7 +38,7 @@ export function Teams() {
 
   async function change(
     key: string,
-    operation: (token: string) => Promise<Team>,
+    operation: (token: string) => Promise<Team | void>,
   ) {
     if (busy) return false
     setPending(key)
@@ -46,6 +47,7 @@ export function Teams() {
       const updated = await runAuthenticated(operation)
       setTeams((current) => {
         if (!current) return current
+        if (!updated) return current.filter((team) => team.id !== key)
         if (key === 'create') return [updated, ...current]
         return current.map((team) => (team.id === updated.id ? updated : team))
       })
@@ -58,15 +60,20 @@ export function Teams() {
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>, team?: Team) {
+  async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const name = String(new FormData(form).get('name') ?? '').trim()
     if (!name) return
-    const saved = await change(team?.id ?? 'create', (token) =>
-      team ? teamsApi.add(token, team.id, name) : teamsApi.create(token, name),
-    )
-    if (saved) form.reset()
+    if (await change('create', (token) => teamsApi.create(token, name))) {
+      form.reset()
+    }
+  }
+
+  function deleteTeam(team: Team) {
+    if (window.confirm(t('teams.deleteConfirm', { team: team.name }))) {
+      void change(team.id, (token) => teamsApi.delete(token, team.id))
+    }
   }
 
   function remove(team: Team, member: TeamMember) {
@@ -79,36 +86,6 @@ export function Teams() {
         teamsApi.remove(token, team.id, member.id),
       )
     }
-  }
-
-  function entryForm(team?: Team) {
-    const label = t(team ? 'profile.displayName' : 'teams.name')
-    const action = t(team ? 'teams.add' : 'teams.create')
-    return (
-      <form
-        className="team-form"
-        onSubmit={(event) => void submit(event, team)}
-      >
-        <label className="field">
-          <span>{label}</span>
-          <input
-            required
-            name="name"
-            maxLength={team ? 50 : 60}
-            pattern={'.*\\S.*'}
-            disabled={busy}
-            autoComplete="off"
-            placeholder={t(team ? 'teams.nameHint' : 'teams.example')}
-          />
-        </label>
-        <button className="button button-primary" disabled={busy} type="submit">
-          {pending === (team?.id ?? 'create') ? t('common.pleaseWait') : action}
-        </button>
-        {error?.key === (team?.id ?? 'create') && (
-          <FormStatus tone="error">{localizeMessage(error.message)}</FormStatus>
-        )}
-      </form>
-    )
   }
 
   return (
@@ -133,7 +110,37 @@ export function Teams() {
       )}
       {teams && (
         <>
-          <div className="team-create">{entryForm()}</div>
+          <form
+            className="team-form team-create"
+            onSubmit={(event) => void create(event)}
+          >
+            <label className="field">
+              <span>{t('teams.name')}</span>
+              <input
+                required
+                name="name"
+                maxLength={60}
+                pattern={'.*\\S.*'}
+                disabled={busy}
+                autoComplete="off"
+                placeholder={t('teams.example')}
+              />
+            </label>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={busy}
+            >
+              {pending === 'create'
+                ? t('common.pleaseWait')
+                : t('teams.create')}
+            </button>
+            {error?.key === 'create' && (
+              <FormStatus tone="error">
+                {localizeMessage(error.message)}
+              </FormStatus>
+            )}
+          </form>
           {teams.length === 0 && (
             <p className="teams-empty">{t('teams.empty')}</p>
           )}
@@ -146,7 +153,7 @@ export function Teams() {
                     {t('teams.count', { count: team.members.length })}
                   </span>
                 </div>
-                <ul>
+                <ul className="team-roster">
                   {team.members.map((member) => (
                     <li key={member.id}>
                       <span className="social-author-avatar" aria-hidden="true">
@@ -174,7 +181,32 @@ export function Teams() {
                     </li>
                   ))}
                 </ul>
-                {team.isAdmin && entryForm(team)}
+                {team.isAdmin && (
+                  <>
+                    <AddRiderForm
+                      teamId={team.id}
+                      disabled={busy}
+                      onAdd={(name, riderId) =>
+                        change(team.id, (token) =>
+                          teamsApi.add(token, team.id, name, riderId),
+                        )
+                      }
+                    />
+                    {error?.key === team.id && (
+                      <FormStatus tone="error">
+                        {localizeMessage(error.message)}
+                      </FormStatus>
+                    )}
+                    <button
+                      className="team-remove team-delete"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => deleteTeam(team)}
+                    >
+                      {t('teams.delete')}
+                    </button>
+                  </>
+                )}
               </article>
             ))}
           </div>

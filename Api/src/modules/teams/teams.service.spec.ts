@@ -14,6 +14,7 @@ import { addMemberSchema, createTeamSchema } from './teams.types.js';
 function setup() {
   const teams = {
     existsBy: vi.fn().mockResolvedValue(true),
+    delete: vi.fn(),
     createQueryBuilder: vi.fn(),
   };
   const users = { find: vi.fn() };
@@ -55,6 +56,56 @@ describe('team membership', () => {
       adminId: 'member',
     });
     expect(users.find).not.toHaveBeenCalled();
+    expect(teams.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
+  it('deletes only when the team and its creator match in one database operation', async () => {
+    const { teams, service } = setup();
+    teams.delete
+      .mockResolvedValueOnce({ affected: 0 })
+      .mockResolvedValueOnce({ affected: 1 });
+    await expect(service.delete('rider', 'club')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(teams.delete).toHaveBeenCalledWith({ id: 'club', adminId: 'rider' });
+    await service.delete('owner', 'club');
+    expect(teams.delete).toHaveBeenLastCalledWith({
+      id: 'club',
+      adminId: 'owner',
+    });
+  });
+
+  it('checks admin rights before searching and ignores short queries', async () => {
+    const { teams, service } = setup();
+    teams.existsBy.mockResolvedValueOnce(false);
+    await expect(service.candidates('rider', 'club', 'jo')).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(service.candidates('owner', 'club', ' J ')).resolves.toEqual(
+      [],
+    );
+  });
+
+  it('requires a valid selected rider id and verifies it against the supplied name', async () => {
+    const { users, service, teams } = setup();
+    const riderId = 'c9973de1-c169-442c-81b7-89bf7df841bb';
+    expect(
+      addMemberSchema.safeParse({ displayName: 'Jon', riderId: 'invalid' })
+        .success,
+    ).toBe(false);
+    const input = addMemberSchema.parse({ displayName: 'Jon', riderId });
+    users.find.mockResolvedValueOnce([]);
+    await expect(
+      service.add('owner', 'club', input.displayName, input.riderId),
+    ).rejects.toThrow(NotFoundException);
+    expect(users.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: riderId,
+          displayName: expect.anything(),
+        }),
+      }),
+    );
     expect(teams.createQueryBuilder).not.toHaveBeenCalled();
   });
 
