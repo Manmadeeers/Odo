@@ -262,8 +262,6 @@ const _russian = <String, String>{
   'Set goals': 'Задать цели',
   'Edit goals': 'Изменить цели',
   'Save goals': 'Сохранить цели',
-  'Synced rides by start month (UTC). A lower pace is faster.':
-      'Поездки за месяц начала по UTC после синхронизации. Чем меньше темп, тем быстрее поездка.',
   'Enter pace as m:ss per km. Leave a field blank to clear that goal.':
       'Укажите темп в формате м:сс на км. Чтобы убрать цель, очистите поле.',
   'Use a pace from 0:01 to 999:59.': 'Укажите темп от 0:01 до 999:59.',
@@ -355,9 +353,6 @@ const _russian = <String, String>{
   'Personal bests': 'Личные рекорды',
   'Longest route': 'Самый длинный маршрут',
   'Longest estimated ride': 'Самая долгая поездка',
-  'Recent distance': 'Недавняя дистанция',
-  'Your eight most recently saved routes.':
-      'Восемь последних сохранённых маршрутов.',
   'Where are we riding?': 'Куда поедем?',
   'Record a new ride or follow one of your saved routes.':
       'Запишите новую поездку или выберите сохранённый маршрут.',

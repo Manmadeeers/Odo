@@ -68,16 +68,6 @@ export function StatisticsPage() {
     }
   }, [routes])
 
-  const recentRoutes = useMemo(() => routes.slice(0, 8).reverse(), [routes])
-  const recentMaximum = Math.max(
-    ...recentRoutes.map((route) => route.distanceMeters),
-    1,
-  )
-  const shortDateFormatter = new Intl.DateTimeFormat(
-    locale === 'ru' ? 'ru-RU' : 'en',
-    { day: 'numeric', month: 'short' },
-  )
-
   return (
     <main className="account-page">
       <AppHeader />
@@ -212,57 +202,6 @@ export function StatisticsPage() {
                     </article>
                   )}
                 </div>
-              </section>
-
-              <section
-                className="statistics-panel recent-distance-panel"
-                aria-labelledby="recent-distance-heading"
-              >
-                <div className="statistics-panel-heading">
-                  <div>
-                    <h3 id="recent-distance-heading">
-                      {t('statistics.recentDistance')}
-                    </h3>
-                    <p>{t('statistics.recentDescription')}</p>
-                  </div>
-                </div>
-
-                <ol
-                  className="statistics-chart"
-                  aria-label={t('statistics.chartLabel')}
-                >
-                  {recentRoutes.map((route) => (
-                    <li
-                      key={route.id}
-                      aria-label={t('statistics.routeValue', {
-                        name: route.name,
-                        distance: formatDistance(route.distanceMeters, locale),
-                      })}
-                      title={t('statistics.routeValue', {
-                        name: route.name,
-                        distance: formatDistance(route.distanceMeters, locale),
-                      })}
-                    >
-                      <span className="statistics-chart-value">
-                        {formatDistance(route.distanceMeters, locale)}
-                      </span>
-                      <span className="statistics-chart-track">
-                        <span
-                          className="statistics-chart-bar"
-                          style={{
-                            height: `${Math.max(
-                              8,
-                              (route.distanceMeters / recentMaximum) * 100,
-                            )}%`,
-                          }}
-                        />
-                      </span>
-                      <span className="statistics-chart-label">
-                        {shortDateFormatter.format(new Date(route.createdAt))}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
               </section>
             </div>
           )}

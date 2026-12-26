@@ -207,9 +207,7 @@ export function MonthlyGoals() {
               )
             })}
           </div>
-          <p className="goals-note">
-            {t(editing ? 'goals.hint' : 'goals.source')}
-          </p>
+          {editing && <p className="goals-note">{t('goals.hint')}</p>}
           {error && (
             <FormStatus tone="error">
               {t(

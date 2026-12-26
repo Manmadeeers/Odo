@@ -143,13 +143,6 @@ class MonthlyGoalsState extends State<MonthlyGoals> {
                       actual: data.actual[metric],
                       target: data.goals[metric],
                     ),
-                  Text(
-                    context.tr(
-                      'Synced rides by start month (UTC). A lower pace is faster.',
-                    ),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: () => _edit(data),
                     icon: const Icon(Icons.flag_rounded),
