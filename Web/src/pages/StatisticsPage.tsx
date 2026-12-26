@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { routingApi, type SavedRoute } from '../api/routing-api'
 import { useAuth } from '../auth/useAuth'
 import { AccountTabs } from '../components/account/AccountTabs'
+import { MonthlyGoals } from '../components/account/MonthlyGoals'
 import { ProfileHeader } from '../components/account/ProfileHeader'
 import { AppHeader } from '../components/app/AppHeader'
 import { FormStatus } from '../components/ui/FormStatus'
@@ -94,6 +95,8 @@ export function StatisticsPage() {
             <h2 id="statistics-heading">{t('statistics.title')}</h2>
             <p>{t('statistics.description')}</p>
           </div>
+
+          <MonthlyGoals />
 
           {error && <FormStatus tone="error">{error}</FormStatus>}
 

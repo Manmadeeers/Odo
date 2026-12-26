@@ -512,13 +512,17 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     onToggleSharing: _toggleSharing,
                     onExport: _exportRoute,
                   ),
-                  ProfileStatisticsView(
-                    routes: _routes,
-                    isLoading: _isLoading,
-                    error: _loadError,
-                    onRefresh: _refreshRoutes,
-                    onRetry: _loadRoutes,
-                  ),
+                  if (_section == _Section.statistics)
+                    ProfileStatisticsView(
+                      authController: widget.authController,
+                      routes: _routes,
+                      isLoading: _isLoading,
+                      error: _loadError,
+                      onRefresh: _refreshRoutes,
+                      onRetry: _loadRoutes,
+                    )
+                  else
+                    const SizedBox.shrink(),
                   ProfileSecurityView(authController: widget.authController),
                   if (_section == _Section.territories)
                     TerritoriesView(

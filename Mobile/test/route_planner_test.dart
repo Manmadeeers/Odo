@@ -87,7 +87,8 @@ void main() {
       );
       await tester.tap(statistics);
       await tester.pumpAndSettle();
-      expect(find.text('No statistics yet'), findsOneWidget);
+      expect(find.text('Monthly goals'), findsOneWidget);
+      expect(find.text('No saved routes yet'), findsOneWidget);
       await tester.tap(profile);
       await tester.pumpAndSettle();
       expect(find.text('RIDER DETAILS'), findsOneWidget);
