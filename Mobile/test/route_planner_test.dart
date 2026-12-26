@@ -43,7 +43,7 @@ class _AuthController extends AuthController {
 
 void main() {
   testWidgets(
-    'hamburger opens profile destinations and plus opens the planner',
+    'bottom shortcuts and drawer open their sections and plus opens the planner',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(400, 800);
@@ -73,10 +73,31 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byKey(const Key('create-route-button')), findsOneWidget);
+      final create = find.byKey(const Key('create-route-button'));
+      final statistics = find.text('Statistics');
+      final profile = find.text('Profile');
+      expect(
+        tester.getCenter(statistics).dx,
+        lessThan(tester.getCenter(create).dx),
+      );
+      expect(tester.getCenter(create).dx, 200);
+      expect(
+        tester.getCenter(profile).dx,
+        greaterThan(tester.getCenter(create).dx),
+      );
+      await tester.tap(statistics);
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly goals'), findsOneWidget);
+      expect(find.text('No saved routes yet'), findsOneWidget);
+      await tester.tap(profile);
+      await tester.pumpAndSettle();
+      expect(find.text('RIDER DETAILS'), findsOneWidget);
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationDrawerDestination), findsNWidgets(6));
+      final drawer = find.byType(NavigationDrawer);
+      expect(find.byType(NavigationDrawerDestination), findsNWidgets(4));
+      expect(find.descendant(of: drawer, matching: statistics), findsNothing);
+      expect(find.descendant(of: drawer, matching: profile), findsNothing);
       await tester.tap(find.text('Territories'));
       await tester.pumpAndSettle();
       expect(find.text('Territories'), findsOneWidget);

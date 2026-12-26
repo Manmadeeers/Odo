@@ -248,6 +248,30 @@ const _russian = <String, String>{
       'Маршрут сохранён и опубликован в Сообществе.',
   'Route saved. Sharing could not be confirmed. Check My routes.':
       'Маршрут сохранён. Не удалось подтвердить публикацию. Проверьте раздел «Мои маршруты».',
+  'Monthly goals': 'Цели на месяц',
+  'Goal month': 'Месяц',
+  'Total distance': 'Общее расстояние',
+  'Average speed': 'Средняя скорость',
+  'Average pace': 'Средний темп',
+  'km': 'км',
+  'km/h': 'км/ч',
+  'min/km': 'мин/км',
+  'Target': 'Цель',
+  'Reached': 'Достигнута',
+  'No target': 'Цель не задана',
+  'Set goals': 'Задать цели',
+  'Edit goals': 'Изменить цели',
+  'Save goals': 'Сохранить цели',
+  'Synced rides by start month (UTC). A lower pace is faster.':
+      'Поездки за месяц начала по UTC после синхронизации. Чем меньше темп, тем быстрее поездка.',
+  'Enter pace as m:ss per km. Leave a field blank to clear that goal.':
+      'Укажите темп в формате м:сс на км. Чтобы убрать цель, очистите поле.',
+  'Use a pace from 0:01 to 999:59.': 'Укажите темп от 0:01 до 999:59.',
+  'Enter positive values up to 1,000 km/h and 100,000 km.':
+      'Введите положительные значения до 1 000 км/ч и 100 000 км.',
+  'Could not load monthly goals.': 'Не удалось загрузить цели на месяц.',
+  'Could not save your goals. Try again.':
+      'Не удалось сохранить цели. Повторите попытку.',
   'Statistics': 'Статистика',
   'Security': 'Безопасность',
   'Sign out': 'Выйти',
@@ -318,7 +342,6 @@ const _russian = <String, String>{
   'Updating it signs out your other Odo sessions.':
       'Обновление завершит другие сеансы Odo.',
   'Statistics could not be loaded': 'Не удалось загрузить статистику',
-  'No statistics yet': 'Статистики пока нет',
   'Save a route to start building your riding overview.':
       'Сохраните маршрут, чтобы начать собирать статистику поездок.',
   'RIDE STATISTICS': 'СТАТИСТИКА ПОЕЗДОК',
@@ -390,7 +413,8 @@ const _russian = <String, String>{
       'У вас пока нет захваченных территорий.',
   'Could not load territories.': 'Не удалось загрузить территории.',
   'Your territory': 'Ваша территория',
-  'Tap a territory for details.': 'Нажмите на территорию, чтобы узнать подробности.',
+  'Tap a territory for details.':
+      'Нажмите на территорию, чтобы узнать подробности.',
   'Discard this ride?': 'Удалить эту поездку?',
   'The recorded route and ride statistics will be lost.':
       'Записанный путь и статистика поездки будут потеряны.',

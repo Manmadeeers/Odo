@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/locale_controller.dart';
+import '../theme/odo_theme.dart';
 
 class RideStartPanel extends StatelessWidget {
   const RideStartPanel({
@@ -79,8 +80,10 @@ class RideStartPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).odoSuccessContainer,
+              foregroundColor: Theme.of(context).odoSuccess,
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: isBusy ? null : onStartTerritory,

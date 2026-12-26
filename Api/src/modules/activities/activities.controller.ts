@@ -1,9 +1,23 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AccessTokenGuard } from '../auth/access-token.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthenticatedRequestUser } from '../auth/auth.types.js';
 import { ActivitiesService } from './activities.service.js';
+import { MonthlyGoalsService } from './monthly-goals.service.js';
+import {
+  monthlyGoalsSchema,
+  type MonthlyGoalsDto,
+  type MonthlyProgress,
+} from './dto/monthly-goals.dto.js';
 import type { ActivitySummary } from './activities.types.js';
 import {
   createActivitySchema,
@@ -13,7 +27,27 @@ import {
 @Controller('activities')
 @UseGuards(AccessTokenGuard)
 export class ActivitiesController {
-  constructor(private readonly activitiesService: ActivitiesService) {}
+  constructor(
+    private readonly activitiesService: ActivitiesService,
+    private readonly monthlyGoals: MonthlyGoalsService,
+  ) {}
+
+  @Get('goals/:month')
+  goals(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('month') month: string,
+  ): Promise<MonthlyProgress> {
+    return this.monthlyGoals.read(user.id, month);
+  }
+
+  @Put('goals/:month')
+  updateGoals(
+    @CurrentUser() user: AuthenticatedRequestUser,
+    @Param('month') month: string,
+    @Body({ schema: monthlyGoalsSchema }) input: MonthlyGoalsDto,
+  ): Promise<MonthlyGoalsDto> {
+    return this.monthlyGoals.update(user.id, month, input);
+  }
 
   @Get()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

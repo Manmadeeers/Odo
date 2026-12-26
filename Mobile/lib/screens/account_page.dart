@@ -24,6 +24,8 @@ import 'ride_home_view.dart';
 import 'route_planner_page.dart';
 import 'territories_view.dart';
 
+enum _Section { ride, profile, routes, statistics, security, territories }
+
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.authController, this.routingApi});
 
@@ -36,7 +38,12 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   static const _routeRefreshInterval = Duration(seconds: 15);
-  static const _territoriesIndex = 5;
+  static const _drawerSections = [
+    _Section.ride,
+    _Section.routes,
+    _Section.security,
+    _Section.territories,
+  ];
 
   late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
   final _rideHomeKey = GlobalKey<RideHomeViewState>();
@@ -47,7 +54,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   bool _isLoggingOut = false;
   String? _loadError;
   String? _activeRouteId;
-  int _sectionIndex = 0;
+  _Section _section = _Section.ride;
 
   @override
   void initState() {
@@ -128,16 +135,18 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     }
   }
 
-  void _selectSection(int index) {
-    setState(() => _sectionIndex = index);
-    if (index == 0 || index == 2 || index == 3) {
+  void _selectSection(_Section section) {
+    setState(() => _section = section);
+    if (section == _Section.ride ||
+        section == _Section.routes ||
+        section == _Section.statistics) {
       unawaited(_refreshRoutes());
     }
-    if (index == 1) unawaited(_refreshProfile());
+    if (section == _Section.profile) unawaited(_refreshProfile());
   }
 
   void _openRouteOnMap(SavedRoute route) {
-    setState(() => _sectionIndex = 0);
+    setState(() => _section = _Section.ride);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _rideHomeKey.currentState?.previewRoute(route);
     });
@@ -164,7 +173,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         ..._routes.where((route) => route.id != result.route.id),
       ];
       _loadError = null;
-      _sectionIndex = 2;
+      _section = _Section.routes;
     });
     _showMessage(
       context.tr(
@@ -352,12 +361,17 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         ? 'O'
         : initialSource.substring(0, 1).toUpperCase();
 
+    final drawerIndex = _drawerSections.indexOf(_section);
+    final barColor = Theme.of(context).isDark
+        ? OdoColors.forestDeep
+        : OdoColors.forest;
+
     return Scaffold(
       drawer: NavigationDrawer(
-        selectedIndex: _sectionIndex,
+        selectedIndex: drawerIndex < 0 ? null : drawerIndex,
         onDestinationSelected: (index) {
           Navigator.pop(context);
-          _selectSection(index);
+          _selectSection(_drawerSections[index]);
         },
         children: [
           const Padding(
@@ -370,19 +384,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             label: Text(context.tr('Ride')),
           ),
           NavigationDrawerDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: Text(context.tr('Profile')),
-          ),
-          NavigationDrawerDestination(
             icon: const Icon(Icons.route_outlined),
             selectedIcon: const Icon(Icons.route_rounded),
             label: Text(context.tr('My routes')),
-          ),
-          NavigationDrawerDestination(
-            icon: const Icon(Icons.bar_chart_outlined),
-            selectedIcon: const Icon(Icons.bar_chart_rounded),
-            label: Text(context.tr('Statistics')),
           ),
           NavigationDrawerDestination(
             icon: const Icon(Icons.shield_outlined),
@@ -398,10 +402,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       ),
       appBar: AppBar(
         titleSpacing: 20,
-        title: const OdoBrand(),
+        backgroundColor: barColor,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: const OdoBrand(light: true),
         actions: [
-          const LanguageToggleButton(),
-          const ThemeToggleButton(),
+          const LanguageToggleButton(foregroundColor: Colors.white),
+          const ThemeToggleButton(foregroundColor: Colors.white),
           IconButton(
             tooltip: _isLoggingOut
                 ? context.tr('Signing out…')
@@ -410,7 +417,10 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             icon: _isLoggingOut
                 ? const SizedBox.square(
                     dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: OdoColors.lime,
+                    ),
                   )
                 : const Icon(Icons.logout_rounded),
           ),
@@ -420,7 +430,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            if (_sectionIndex != 0 && _sectionIndex != _territoriesIndex)
+            if (_section != _Section.ride && _section != _Section.territories)
               Container(
                 width: double.infinity,
                 color: Theme.of(context).colorScheme.surface,
@@ -474,13 +484,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               ),
             Expanded(
               child: IndexedStack(
-                index: _sectionIndex,
+                index: _section.index,
                 children: [
                   RideHomeView(
                     key: _rideHomeKey,
                     authController: widget.authController,
                     routingApi: _routingApi,
-                    isVisible: _sectionIndex == 0,
+                    isVisible: _section == _Section.ride,
                     routes: _routes,
                     routesLoading: _isLoading,
                     routesError: _loadError,
@@ -488,7 +498,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                   ),
                   ProfileDetailsView(
                     authController: widget.authController,
-                    isVisible: _sectionIndex == 1,
+                    isVisible: _section == _Section.profile,
                   ),
                   ProfileRoutesView(
                     routes: _routes,
@@ -502,15 +512,19 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     onToggleSharing: _toggleSharing,
                     onExport: _exportRoute,
                   ),
-                  ProfileStatisticsView(
-                    routes: _routes,
-                    isLoading: _isLoading,
-                    error: _loadError,
-                    onRefresh: _refreshRoutes,
-                    onRetry: _loadRoutes,
-                  ),
+                  if (_section == _Section.statistics)
+                    ProfileStatisticsView(
+                      authController: widget.authController,
+                      routes: _routes,
+                      isLoading: _isLoading,
+                      error: _loadError,
+                      onRefresh: _refreshRoutes,
+                      onRetry: _loadRoutes,
+                    )
+                  else
+                    const SizedBox.shrink(),
                   ProfileSecurityView(authController: widget.authController),
-                  if (_sectionIndex == _territoriesIndex)
+                  if (_section == _Section.territories)
                     TerritoriesView(
                       load: () => widget.authController.runAuthenticated(
                         TerritoriesApi.list,
@@ -523,21 +537,97 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         ),
       ),
       bottomNavigationBar: BottomAppBar(
-        height: 66,
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Center(
-          child: IconButton.filled(
-            key: const Key('create-route-button'),
-            tooltip: context.tr('Create route'),
-            iconSize: 32,
-            style: IconButton.styleFrom(
-              backgroundColor: OdoColors.lime,
-              foregroundColor: OdoColors.forestDeep,
-              minimumSize: const Size.square(52),
+        color: barColor,
+        surfaceTintColor: Colors.transparent,
+        height: 72,
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SectionButton(
+                label: context.tr('Statistics'),
+                icon: Icons.bar_chart_rounded,
+                selected: _section == _Section.statistics,
+                onPressed: () => _selectSection(_Section.statistics),
+              ),
             ),
-            onPressed: _createRoute,
-            icon: const Icon(Icons.add_rounded),
-          ),
+            IconButton.filled(
+              key: const Key('create-route-button'),
+              tooltip: context.tr('Create route'),
+              iconSize: 32,
+              style: IconButton.styleFrom(
+                backgroundColor: OdoColors.lime,
+                foregroundColor: OdoColors.forestDeep,
+                minimumSize: const Size.square(54),
+              ),
+              onPressed: _createRoute,
+              icon: const Icon(Icons.add_rounded),
+            ),
+            Expanded(
+              child: _SectionButton(
+                label: context.tr('Profile'),
+                icon: Icons.person_rounded,
+                selected: _section == _Section.profile,
+                onPressed: () => _selectSection(_Section.profile),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionButton extends StatelessWidget {
+  const _SectionButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? OdoColors.lime : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              decoration: BoxDecoration(
+                color: selected
+                    ? OdoColors.lime.withValues(alpha: 0.16)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, size: 25, color: color),
+            ),
+            const SizedBox(height: 2),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

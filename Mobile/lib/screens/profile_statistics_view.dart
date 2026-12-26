@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth_controller.dart';
 import '../i18n/locale_controller.dart';
 import '../profile/profile_formatters.dart';
 import '../routing/routing_models.dart';
 import '../theme/odo_theme.dart';
+import '../widgets/monthly_goals.dart';
 
-class ProfileStatisticsView extends StatelessWidget {
+class ProfileStatisticsView extends StatefulWidget {
   const ProfileStatisticsView({
     super.key,
+    required this.authController,
     required this.routes,
     required this.isLoading,
     required this.error,
@@ -15,6 +18,7 @@ class ProfileStatisticsView extends StatelessWidget {
     required this.onRetry,
   });
 
+  final AuthController authController;
   final List<SavedRoute> routes;
   final bool isLoading;
   final String? error;
@@ -22,69 +26,105 @@ class ProfileStatisticsView extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
+  State<ProfileStatisticsView> createState() => _ProfileStatisticsViewState();
+}
+
+class _ProfileStatisticsViewState extends State<ProfileStatisticsView> {
+  final _goalsKey = GlobalKey<MonthlyGoalsState>();
+
+  @override
   Widget build(BuildContext context) {
     final russian = context.appLocale == AppLocale.ru;
-    if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: () async {
+        await Future.wait([
+          widget.onRefresh(),
+          ?_goalsKey.currentState?.refresh(),
+        ]);
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MonthlyGoals(key: _goalsKey, authController: widget.authController),
+            const SizedBox(height: 24),
+            ..._routeStatistics(context, russian),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _routeStatistics(BuildContext context, bool russian) {
+    final routes = widget.routes;
+    final error = widget.error;
+    if (widget.isLoading) {
+      return const [Center(child: CircularProgressIndicator())];
     }
     if (error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.query_stats_rounded,
-                color: Theme.of(context).odoSuccess,
-                size: 56,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.tr('Statistics could not be loaded'),
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(context.tr(error!), textAlign: TextAlign.center),
-              const SizedBox(height: 20),
-              FilledButton.tonal(
-                onPressed: onRetry,
-                child: Text(context.tr('Try again')),
-              ),
-            ],
+      return [
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.query_stats_rounded,
+                  color: Theme.of(context).odoSuccess,
+                  size: 56,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  context.tr('Statistics could not be loaded'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(context.tr(error), textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                FilledButton.tonal(
+                  onPressed: widget.onRetry,
+                  child: Text(context.tr('Try again')),
+                ),
+              ],
+            ),
           ),
         ),
-      );
+      ];
     }
     if (routes.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.bar_chart_rounded,
-                color: Theme.of(context).odoSuccess,
-                size: 60,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.tr('No statistics yet'),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr(
-                  'Save a route to start building your riding overview.',
+      return [
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.bar_chart_rounded,
+                  color: Theme.of(context).odoSuccess,
+                  size: 60,
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+                const SizedBox(height: 16),
+                Text(
+                  context.tr('No saved routes yet'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.tr(
+                    'Save a route to start building your riding overview.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           ),
         ),
-      );
+      ];
     }
 
     final totalDistance = routes.fold<int>(
@@ -104,150 +144,143 @@ class ProfileStatisticsView extends StatelessWidget {
           route.distanceMeters > largest ? route.distanceMeters : largest,
     );
 
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
+    return [
+      Text(
+        context.tr('RIDE STATISTICS'),
+        style: TextStyle(
+          color: Theme.of(context).odoSuccess,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.4,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        context.tr('Your riding overview'),
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 4),
+      Text(
+        context.tr('A snapshot built from every route saved to your profile.'),
+      ),
+      const SizedBox(height: 22),
+      GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.42,
         children: [
-          Text(
-            context.tr('RIDE STATISTICS'),
-            style: TextStyle(
-              color: Theme.of(context).odoSuccess,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.4,
-            ),
+          _SummaryCard(
+            label: context.tr('TOTAL DISTANCE'),
+            value: formatDistance(totalDistance, russian: russian),
+            featured: true,
           ),
-          const SizedBox(height: 4),
-          Text(
-            context.tr('Your riding overview'),
-            style: Theme.of(context).textTheme.headlineSmall,
+          _SummaryCard(
+            label: context.tr('SAVED ROUTES'),
+            value: '${routes.length}',
           ),
-          const SizedBox(height: 4),
-          Text(
-            context.tr(
-              'A snapshot built from every route saved to your profile.',
-            ),
+          _SummaryCard(
+            label: context.tr('ESTIMATED TIME'),
+            value: formatDuration(totalDuration, russian: russian),
           ),
-          const SizedBox(height: 22),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.42,
-            children: [
-              _SummaryCard(
-                label: context.tr('TOTAL DISTANCE'),
-                value: formatDistance(totalDistance, russian: russian),
-                featured: true,
-              ),
-              _SummaryCard(
-                label: context.tr('SAVED ROUTES'),
-                value: '${routes.length}',
-              ),
-              _SummaryCard(
-                label: context.tr('ESTIMATED TIME'),
-                value: formatDuration(totalDuration, russian: russian),
-              ),
-              _SummaryCard(
-                label: context.tr('AVERAGE ROUTE'),
-                value: formatDistance(
-                  totalDistance / routes.length,
-                  russian: russian,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _StatisticsPanel(
-            title: context.tr('Personal bests'),
-            child: Column(
-              children: [
-                _PersonalBest(
-                  icon: Icons.route_rounded,
-                  label: context.tr('Longest route'),
-                  name: longestRoute.name,
-                  value: formatDistance(
-                    longestRoute.distanceMeters,
-                    russian: russian,
-                  ),
-                ),
-                const Divider(height: 28),
-                _PersonalBest(
-                  icon: Icons.timer_outlined,
-                  label: context.tr('Longest estimated ride'),
-                  name: longestRide.name,
-                  value: formatDuration(
-                    longestRide.durationSeconds,
-                    russian: russian,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _StatisticsPanel(
-            title: context.tr('Recent distance'),
-            subtitle: context.tr('Your eight most recently saved routes.'),
-            child: SizedBox(
-              height: 190,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final route in recent)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Tooltip(
-                          message:
-                              '${route.name}: ${formatDistance(route.distanceMeters, russian: russian)}',
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                formatDistance(
-                                  route.distanceMeters,
-                                  russian: russian,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.fade,
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Flexible(
-                                child: FractionallySizedBox(
-                                  heightFactor:
-                                      (route.distanceMeters / recentMaximum)
-                                          .clamp(0.08, 1),
-                                  alignment: Alignment.bottomCenter,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: OdoColors.lime,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(6),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+          _SummaryCard(
+            label: context.tr('AVERAGE ROUTE'),
+            value: formatDistance(
+              totalDistance / routes.length,
+              russian: russian,
             ),
           ),
         ],
       ),
-    );
+      const SizedBox(height: 24),
+      _StatisticsPanel(
+        title: context.tr('Personal bests'),
+        child: Column(
+          children: [
+            _PersonalBest(
+              icon: Icons.route_rounded,
+              label: context.tr('Longest route'),
+              name: longestRoute.name,
+              value: formatDistance(
+                longestRoute.distanceMeters,
+                russian: russian,
+              ),
+            ),
+            const Divider(height: 28),
+            _PersonalBest(
+              icon: Icons.timer_outlined,
+              label: context.tr('Longest estimated ride'),
+              name: longestRide.name,
+              value: formatDuration(
+                longestRide.durationSeconds,
+                russian: russian,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _StatisticsPanel(
+        title: context.tr('Recent distance'),
+        subtitle: context.tr('Your eight most recently saved routes.'),
+        child: SizedBox(
+          height: 190,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final route in recent)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Tooltip(
+                      message:
+                          '${route.name}: ${formatDistance(route.distanceMeters, russian: russian)}',
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatDistance(
+                              route.distanceMeters,
+                              russian: russian,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Flexible(
+                            child: FractionallySizedBox(
+                              heightFactor:
+                                  (route.distanceMeters / recentMaximum).clamp(
+                                    0.08,
+                                    1,
+                                  ),
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: OdoColors.lime,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(6),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   SavedRoute _largest(
