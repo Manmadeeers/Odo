@@ -14,6 +14,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AdminUsersModule } from './modules/users/admin-users.module.js';
 import { ActivitiesModule } from './modules/activities/activities.module.js';
 import { TerritoriesModule } from './modules/territories/territories.module.js';
+import { TeamsModule } from './modules/teams/teams.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { TerritoriesModule } from './modules/territories/territories.module.js';
     AuthModule,
     ActivitiesModule,
     TerritoriesModule,
+    TeamsModule,
     AdminUsersModule,
     HealthModule,
     MailModule,

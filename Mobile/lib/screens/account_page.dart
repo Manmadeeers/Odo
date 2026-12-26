@@ -22,9 +22,18 @@ import 'profile_security_view.dart';
 import 'profile_statistics_view.dart';
 import 'ride_home_view.dart';
 import 'route_planner_page.dart';
+import 'social_view.dart';
 import 'territories_view.dart';
 
-enum _Section { ride, profile, routes, statistics, security, territories }
+enum _Section {
+  ride,
+  profile,
+  routes,
+  statistics,
+  security,
+  territories,
+  social,
+}
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.authController, this.routingApi});
@@ -43,6 +52,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     _Section.routes,
     _Section.security,
     _Section.territories,
+    _Section.social,
   ];
 
   late final RoutingApi _routingApi = widget.routingApi ?? RoutingApi();
@@ -398,6 +408,11 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             selectedIcon: const Icon(Icons.layers_rounded),
             label: Text(context.tr('Territories')),
           ),
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.groups_outlined),
+            selectedIcon: const Icon(Icons.groups_rounded),
+            label: Text(context.tr('Social')),
+          ),
         ],
       ),
       appBar: AppBar(
@@ -430,7 +445,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            if (_section != _Section.ride && _section != _Section.territories)
+            if (_section != _Section.ride &&
+                _section != _Section.territories &&
+                _section != _Section.social)
               Container(
                 width: double.infinity,
                 color: Theme.of(context).colorScheme.surface,
@@ -529,7 +546,11 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                       load: () => widget.authController.runAuthenticated(
                         TerritoriesApi.list,
                       ),
-                    ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  if (_section == _Section.social)
+                    SocialView(authController: widget.authController),
                 ],
               ),
             ),

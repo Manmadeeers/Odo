@@ -1107,6 +1107,123 @@
   line-height: 1.6;
 }
 
+.social-content .account-tabs {
+  overflow-y: hidden;
+}
+
+.teams-section {
+  margin-top: 2rem;
+}
+
+.team-toolbar,
+.team-heading,
+.team-card li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.team-toolbar,
+.team-heading {
+  justify-content: space-between;
+}
+
+.team-toolbar h2,
+.team-heading h3 {
+  margin: 0;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.team-heading h3 {
+  font-size: 1.4rem;
+}
+
+.team-heading > span,
+.teams-empty {
+  color: var(--ink-soft);
+}
+
+.team-heading > span {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.teams-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.team-create,
+.team-card {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.team-create {
+  margin-top: 1rem;
+  background: var(--success-bg);
+}
+
+.team-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.team-form .field {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.team-form .form-status {
+  flex-basis: 100%;
+}
+
+.team-card ul {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-card li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.team-card li strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-card .team-form {
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.team-remove {
+  margin-left: auto;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--danger);
+  background: transparent;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.team-remove:hover {
+  background: var(--danger-bg);
+}
+
 .social-feed {
   display: grid;
   margin-top: 2rem;

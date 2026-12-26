@@ -95,9 +95,14 @@ void main() {
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
       final drawer = find.byType(NavigationDrawer);
-      expect(find.byType(NavigationDrawerDestination), findsNWidgets(4));
+      expect(find.byType(NavigationDrawerDestination), findsNWidgets(5));
       expect(find.descendant(of: drawer, matching: statistics), findsNothing);
       expect(find.descendant(of: drawer, matching: profile), findsNothing);
+      await tester.tap(find.text('Social'));
+      await tester.pumpAndSettle();
+      expect(find.text('My teams'), findsOneWidget);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Territories'));
       await tester.pumpAndSettle();
       expect(find.text('Territories'), findsOneWidget);

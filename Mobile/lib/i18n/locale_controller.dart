@@ -400,6 +400,38 @@ const _russian = <String, String>{
       'Откройте «Территории» в меню, чтобы увидеть свой захват.',
   'Your capture will appear in Territories after it syncs.':
       'Захваченная зона появится в разделе «Территории» после синхронизации.',
+  'Create a team and add riders by display name. Only the team admin can change the roster.':
+      'Создайте команду и добавляйте участников по отображаемому имени. Только администратор команды может менять состав.',
+  'My teams': 'Мои команды',
+  'Team name': 'Название команды',
+  'Exact display name': 'Точное отображаемое имя',
+  'River riders': 'Велоклуб',
+  'Add rider': 'Добавить',
+  'Create team': 'Создать команду',
+  'Remove {rider} from {team}?': 'Исключить {rider} из команды «{team}»?',
+  'Could not load teams.': 'Не удалось загрузить команды.',
+  'You haven’t joined a team yet. Create one or share your display name with a team admin.':
+      'Вы пока не в команде. Создайте свою или сообщите своё отображаемое имя администратору команды.',
+  'Riders: {count}': 'Участников: {count}',
+  'Team admin': 'Администратор',
+  'Remove': 'Исключить',
+  'Remove {name}': 'Исключить участника {name}',
+  'You already manage a team with this name.':
+      'У вас уже есть команда с таким названием.',
+  'No rider has that display name.':
+      'Пользователь с таким отображаемым именем не найден.',
+  'Several riders use that display name. Ask your rider to choose a unique name.':
+      'Это имя используют несколько человек. Попросите участника выбрать уникальное имя.',
+  'You are already the team admin.': 'Вы уже администратор этой команды.',
+  'This rider is already on the team.': 'Этот участник уже в команде.',
+  'The team admin cannot be removed.':
+      'Администратора команды нельзя исключить.',
+  'Only the team admin can change members.':
+      'Только администратор команды может менять состав.',
+  'Team not found.': 'Команда не найдена.',
+  'Could not update the team. Try again.':
+      'Не удалось обновить команду. Повторите попытку.',
+  'Social': 'Сообщество',
   'Territories': 'Территории',
   'All riders': 'Все',
   'Mine': 'Мои',
