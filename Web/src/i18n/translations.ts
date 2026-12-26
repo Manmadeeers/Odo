@@ -185,7 +185,6 @@ const en = {
   'goals.edit': 'Edit goals',
   'goals.save': 'Save goals',
   'goals.cancel': 'Cancel',
-  'goals.source': 'Synced rides by start month (UTC). A lower pace is faster.',
   'goals.hint': 'Enter pace as m:ss per km. Leave a field blank to clear that goal.',
   'goals.invalidPace': 'Use a pace from 0:01 to 999:59.',
   'goals.invalidNumber': 'Enter positive values up to 1,000 km/h and 100,000 km.',
@@ -203,11 +202,6 @@ const en = {
   'statistics.bestsDescription': 'Your biggest saved routes so far.',
   'statistics.longestRoute': 'Longest route',
   'statistics.longestRide': 'Longest estimated ride',
-  'statistics.recentDistance': 'Recent distance',
-  'statistics.recentDescription':
-    'Distance across your eight most recently saved routes.',
-  'statistics.chartLabel': 'Recent saved route distances',
-  'statistics.routeValue': '{name}: {distance}',
   'statistics.emptyTitle': 'No saved routes yet',
   'statistics.emptyDescription':
     'Save a route from the planner to start building your riding overview.',
@@ -554,7 +548,6 @@ const ru: Record<TranslationKey, string> = {
   'goals.edit': 'Изменить цели',
   'goals.save': 'Сохранить цели',
   'goals.cancel': 'Отмена',
-  'goals.source': 'Поездки за месяц начала по UTC после синхронизации. Чем меньше темп, тем быстрее поездка.',
   'goals.hint': 'Укажите темп в формате м:сс на км. Чтобы убрать цель, очистите поле.',
   'goals.invalidPace': 'Укажите темп от 0:01 до 999:59.',
   'goals.invalidNumber': 'Введите положительные значения до 1 000 км/ч и 100 000 км.',
@@ -572,11 +565,6 @@ const ru: Record<TranslationKey, string> = {
   'statistics.bestsDescription': 'Самые большие сохранённые маршруты.',
   'statistics.longestRoute': 'Самый длинный маршрут',
   'statistics.longestRide': 'Самая долгая поездка',
-  'statistics.recentDistance': 'Недавние расстояния',
-  'statistics.recentDescription':
-    'Расстояние восьми последних сохранённых маршрутов.',
-  'statistics.chartLabel': 'Расстояния недавних маршрутов',
-  'statistics.routeValue': '{name}: {distance}',
   'statistics.emptyTitle': 'Сохранённых маршрутов пока нет',
   'statistics.emptyDescription':
     'Сохраните маршрут из планировщика, чтобы начать собирать статистику.',

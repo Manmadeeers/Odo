@@ -137,12 +137,6 @@ class _ProfileStatisticsViewState extends State<ProfileStatisticsView> {
     );
     final longestRoute = _largest(routes, (route) => route.distanceMeters);
     final longestRide = _largest(routes, (route) => route.durationSeconds);
-    final recent = routes.take(8).toList().reversed.toList(growable: false);
-    final recentMaximum = recent.fold<int>(
-      1,
-      (largest, route) =>
-          route.distanceMeters > largest ? route.distanceMeters : largest,
-    );
 
     return [
       Text(
@@ -221,65 +215,6 @@ class _ProfileStatisticsViewState extends State<ProfileStatisticsView> {
           ],
         ),
       ),
-      const SizedBox(height: 16),
-      _StatisticsPanel(
-        title: context.tr('Recent distance'),
-        subtitle: context.tr('Your eight most recently saved routes.'),
-        child: SizedBox(
-          height: 190,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final route in recent)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Tooltip(
-                      message:
-                          '${route.name}: ${formatDistance(route.distanceMeters, russian: russian)}',
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            formatDistance(
-                              route.distanceMeters,
-                              russian: russian,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Flexible(
-                            child: FractionallySizedBox(
-                              heightFactor:
-                                  (route.distanceMeters / recentMaximum).clamp(
-                                    0.08,
-                                    1,
-                                  ),
-                              alignment: Alignment.bottomCenter,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: OdoColors.lime,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     ];
   }
 
@@ -352,14 +287,9 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _StatisticsPanel extends StatelessWidget {
-  const _StatisticsPanel({
-    required this.title,
-    required this.child,
-    this.subtitle,
-  });
+  const _StatisticsPanel({required this.title, required this.child});
 
   final String title;
-  final String? subtitle;
   final Widget child;
 
   @override
@@ -381,7 +311,6 @@ class _StatisticsPanel extends StatelessWidget {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
           ),
-          if (subtitle != null) ...[const SizedBox(height: 3), Text(subtitle!)],
           const SizedBox(height: 18),
           child,
         ],
