@@ -10,14 +10,20 @@ import {
 } from 'react-leaflet'
 import type { Territory } from '../../api/territories-api'
 
+function polygons(territory: Territory) {
+  return territory.polygons ?? [[territory.coordinates]]
+}
+
+function toLatLng([lon, lat]: number[]): [number, number] {
+  return [lat, lon]
+}
+
 function TerritoryFitter({ territories }: { territories: Territory[] }) {
   const map = useMap()
 
   useEffect(() => {
     const points = territories.flatMap((territory) =>
-      territory.coordinates.map(
-        ([lon, lat]): [number, number] => [lat, lon],
-      ),
+      polygons(territory).flatMap(([outer]) => outer.map(toLatLng)),
     )
     if (points.length > 1) {
       map.fitBounds(latLngBounds(points), { padding: [40, 40], maxZoom: 15 })
@@ -42,11 +48,11 @@ export function TerritoryMap({ territories }: { territories: Territory[] }) {
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <TerritoryFitter territories={territories} />
-      {territories.map((territory) => (
+      {territories.toReversed().map((territory) => (
         <Polygon
           key={territory.id}
-          positions={territory.coordinates.map(
-            ([lon, lat]): [number, number] => [lat, lon],
+          positions={polygons(territory).map((rings) =>
+            rings.map((ring) => ring.map(toLatLng)),
           )}
           pathOptions={{
             color: territory.color,

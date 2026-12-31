@@ -534,7 +534,7 @@ class RideHomeViewState extends State<RideHomeView>
         content: Text(
           draft.mode == RideMode.territory
               ? context.tr(
-                  'Your completed loop will be saved and the enclosed zone will be captured.',
+                  'Your ride will be saved. You’ll claim all land inside your loop, including territory held by other riders.',
                 )
               : draft.plannedRouteId == null
               ? context.tr('The completed ride will be saved to your account.')

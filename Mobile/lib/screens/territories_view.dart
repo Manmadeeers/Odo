@@ -146,9 +146,10 @@ class _TerritoryMapState extends State<_TerritoryMap> {
           child: FlutterMap(
             options: MapOptions(
               initialCameraFit: CameraFit.bounds(
-                bounds: LatLngBounds.fromPoints(
-                  widget.zones.expand((zone) => zone.points).toList(),
-                ),
+                bounds: LatLngBounds.fromPoints([
+                  for (final zone in widget.zones)
+                    for (final part in zone.polygons) ...part.outer,
+                ]),
                 padding: const EdgeInsets.all(32),
                 maxZoom: 17,
               ),
@@ -164,24 +165,26 @@ class _TerritoryMapState extends State<_TerritoryMap> {
               PolygonLayer<Territory>(
                 hitNotifier: _hits,
                 polygons: [
-                  for (final zone in widget.zones)
-                    Polygon(
-                      points: zone.points,
-                      hitValue: zone,
-                      color: zone.color.withValues(
-                        alpha: zone == selected
-                            ? 0.6
+                  for (final zone in widget.zones.reversed)
+                    for (final part in zone.polygons)
+                      Polygon(
+                        points: part.outer,
+                        holePointsList: part.holes,
+                        hitValue: zone,
+                        color: zone.color.withValues(
+                          alpha: zone == selected
+                              ? 0.6
+                              : zone.isOwn
+                              ? 0.42
+                              : 0.24,
+                        ),
+                        borderColor: zone.color,
+                        borderStrokeWidth: zone == selected
+                            ? 5
                             : zone.isOwn
-                            ? 0.42
-                            : 0.24,
+                            ? 4
+                            : 2,
                       ),
-                      borderColor: zone.color,
-                      borderStrokeWidth: zone == selected
-                          ? 5
-                          : zone.isOwn
-                          ? 4
-                          : 2,
-                    ),
                 ],
               ),
               const Align(

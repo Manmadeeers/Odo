@@ -9,7 +9,7 @@ if [[ ! -f photon_data/.belarus-ru-be-en-ready ]]; then
   # the generated index in this dedicated volume, after the download succeeds.
   zstd -t belarus.jsonl.zst
   rm -rf /data/photon_data
-  zstd -dc belarus.jsonl.zst | java -Xmx3g -jar /opt/photon.jar import \
+  zstd -dc belarus.jsonl.zst | java -Xmx"${PHOTON_IMPORT_HEAP:-3g}" -jar /opt/photon.jar import \
     -import-file - -country-codes BY -languages ru,be,en
   touch photon_data/.belarus-ru-be-en-ready
   rm -f belarus.jsonl.zst

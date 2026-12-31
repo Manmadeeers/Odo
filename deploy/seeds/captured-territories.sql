@@ -27,6 +27,7 @@ LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
 INSERT INTO users (
   id,
   email,
+  display_name,
   password_hash,
   email_verified_at,
   role,
@@ -38,6 +39,7 @@ VALUES
   (
     'd0000000-0000-4000-8000-000000000001',
     'alina@seed.odo.invalid',
+    'Alina',
     '!seeded-territory-map-only',
     now(),
     'user',
@@ -48,6 +50,7 @@ VALUES
   (
     'd0000000-0000-4000-8000-000000000002',
     'maksim@seed.odo.invalid',
+    'Maksim',
     '!seeded-territory-map-only',
     now(),
     'user',
@@ -58,6 +61,7 @@ VALUES
   (
     'd0000000-0000-4000-8000-000000000003',
     'nina@seed.odo.invalid',
+    'Nina',
     '!seeded-territory-map-only',
     now(),
     'user',
