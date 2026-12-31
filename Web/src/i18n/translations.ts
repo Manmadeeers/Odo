@@ -259,7 +259,7 @@ const en = {
   'territory.eyebrow': 'Territory map',
   'territory.title': 'The ground you have claimed',
   'territory.description':
-    'See your captured loops alongside territory claimed by other Odo riders.',
+    'The latest completed loop claims all the land inside it, including territory held by other riders.',
   'territory.yourColor': 'Your unique color',
   'territory.chooseColor': 'Choose your territory color',
   'territory.saveColor': 'Save color',
@@ -654,7 +654,7 @@ const ru: Record<TranslationKey, string> = {
   'territory.eyebrow': 'Карта территорий',
   'territory.title': 'Земля, которую вы захватили',
   'territory.description':
-    'Смотрите свои замкнутые маршруты и территории других велосипедистов Odo.',
+    'Вся земля внутри замкнутого маршрута переходит к тому, кто проехал его последним, включая территории других велосипедистов.',
   'territory.yourColor': 'Ваш уникальный цвет',
   'territory.chooseColor': 'Выберите цвет территории',
   'territory.saveColor': 'Сохранить цвет',

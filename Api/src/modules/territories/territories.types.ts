@@ -4,6 +4,8 @@ export interface TerritorySummary {
   isOwn: boolean;
   color: string;
   coordinates: number[][];
+  /** Clipped parts, each with its exterior ring followed by any holes. */
+  polygons?: number[][][][];
   areaSquareMeters: number;
   capturedAt: Date;
 }

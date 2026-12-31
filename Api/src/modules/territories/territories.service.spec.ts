@@ -7,6 +7,7 @@ import {
 import type { User } from '../users/entities/user.entity.js';
 import type { Territory } from './entities/territory.entity.js';
 import { TerritoriesService } from './territories.service.js';
+import { polygonAreaSquareMeters } from './territory-ownership.js';
 import type { TerritoryStreetMatcherService } from './territory-street-matcher.service.js';
 
 const activity = {
@@ -23,6 +24,140 @@ const activity = {
     { lat: 53.9, lon: 27.56, accuracyMeters: 4 },
   ],
 } as TrackedActivity;
+
+function rectangle(west: number, south: number, east: number, north: number) {
+  return [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+    [west, south],
+  ];
+}
+
+describe('territory ownership', () => {
+  const rider = {
+    id: 'rider',
+    email: 'rider@example.com',
+    territoryColor: '#23653d',
+  };
+  const other = {
+    id: 'other',
+    email: 'other@example.com',
+    territoryColor: '#d9573f',
+  };
+
+  function zone(
+    id: string,
+    user: typeof rider,
+    coordinates: number[][],
+    areaSquareMeters: number,
+  ) {
+    return {
+      id,
+      userId: user.id,
+      user,
+      coordinates,
+      areaSquareMeters,
+      geometryVersion: 2,
+    };
+  }
+
+  async function mapFor(captures: ReturnType<typeof zone>[]) {
+    const find = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(captures);
+    const service = new TerritoriesService(
+      { find } as unknown as Repository<Territory>,
+      {
+        findOneByOrFail: vi.fn().mockResolvedValue(rider),
+      } as unknown as Repository<User>,
+      {} as TerritoryStreetMatcherService,
+    );
+    const map = await service.map(rider.id);
+    expect(find).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        order: { capturedAt: 'DESC', createdAt: 'DESC', id: 'DESC' },
+      }),
+    );
+    return map;
+  }
+
+  it('awards a Minsk loop all enclosed zones and preserves land outside it', async () => {
+    const map = await mapFor([
+      zone('minsk', rider, rectangle(27.4, 53.8, 27.7, 54), 435_000_000),
+      zone('center', other, rectangle(27.55, 53.904, 27.558, 53.909), 289_400),
+      zone('east', other, rectangle(27.61, 53.92, 27.62, 53.93), 725_000),
+      zone('outside', other, rectangle(27.8, 53.9, 27.81, 53.91), 725_000),
+    ]);
+    expect(map.territories.map(({ id }) => id)).toEqual(['minsk', 'outside']);
+    expect(map.myAreaSquareMeters).toBe(435_000_000);
+    expect(map.leaderboard).toMatchObject([
+      { ownerName: 'rider', zonesCaptured: 1, areaSquareMeters: 435_000_000 },
+      { ownerName: 'other', zonesCaptured: 1, areaSquareMeters: 725_000 },
+    ]);
+  });
+
+  it('preserves the total area when a neighborhood is recaptured inside Minsk', async () => {
+    const city = rectangle(27.35, 53.79, 27.78, 54.03);
+    const neighborhood = rectangle(27.55, 53.904, 27.558, 53.909);
+    const cityArea = Math.round(polygonAreaSquareMeters(city));
+    const map = await mapFor([
+      zone(
+        'neighborhood',
+        other,
+        neighborhood,
+        Math.round(polygonAreaSquareMeters(neighborhood)),
+      ),
+      zone('minsk', rider, city, cityArea),
+    ]);
+    expect(
+      Math.abs(
+        map.myAreaSquareMeters + map.territories[0].areaSquareMeters - cityArea,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('transfers only the overlap and counts split remnants as one zone', async () => {
+    const map = await mapFor([
+      zone('strip', other, rectangle(1, -1, 2, 5), 6_000),
+      zone('older', rider, rectangle(0, 0, 4, 4), 16_000),
+    ]);
+    expect(map.myAreaSquareMeters).toBe(12_000);
+    expect(map.territories[1].polygons).toEqual([
+      [rectangle(0, 0, 1, 4)],
+      [rectangle(2, 0, 4, 4)],
+    ]);
+    expect(map.leaderboard[0]).toMatchObject({
+      zonesCaptured: 1,
+      areaSquareMeters: 12_000,
+    });
+  });
+
+  it('cuts a hole for a recapture and removes the fully covered first claim', async () => {
+    const map = await mapFor([
+      zone('recapture', rider, rectangle(0.01, 0.01, 0.03, 0.03), 4_000),
+      zone('city', other, rectangle(0, 0, 0.04, 0.04), 16_000),
+      zone('original', rider, rectangle(0.01, 0.01, 0.03, 0.03), 4_000),
+    ]);
+    expect(map.territories).toHaveLength(2);
+    expect(map.territories[1].polygons?.[0]).toHaveLength(2);
+    expect(map.myAreaSquareMeters).toBe(4_000);
+    expect(map.leaderboard[0].areaSquareMeters).toBe(12_000);
+  });
+
+  it('counts shared ground once across repeated rides by the same rider', async () => {
+    const map = await mapFor([
+      zone('second', rider, rectangle(1, 0, 3, 2), 4_000),
+      zone('first', rider, rectangle(0, 0, 2, 2), 4_000),
+      zone('covered', other, rectangle(0, 0, 3, 2), 6_000),
+    ]);
+    expect(map.myAreaSquareMeters).toBe(6_000);
+    expect(map.leaderboard).toHaveLength(1);
+    expect(map.territories[1].coordinates).toEqual(rectangle(0, 0, 1, 2));
+  });
+});
 
 describe('TerritoriesService', () => {
   it('captures a closed ride loop and assigns its owner a color', async () => {
@@ -95,18 +230,9 @@ describe('TerritoriesService', () => {
       ],
     });
 
-    await expect(
-      service.prepareCapture({
-        clientId: 'fda9c762-4b1f-48bb-9134-132f807993bf',
-        plannedRouteId: null,
-        startedAt: '2026-12-13T10:00:00.000Z',
-        finishedAt: '2026-12-13T10:15:00.000Z',
-        durationSeconds: 900,
-        distanceMeters: openTrip.distanceMeters,
-        mode: ActivityMode.TERRITORY,
-        points: openTrip.points,
-      }),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.prepareCapture(openTrip)).rejects.toThrow(
+      BadRequestException,
+    );
     expect(matchStreet).not.toHaveBeenCalled();
   });
 

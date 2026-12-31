@@ -376,8 +376,8 @@ const _russian = <String, String>{
   'Finish this ride?': 'Завершить поездку?',
   'The completed ride will be saved to your account.':
       'Завершённая поездка будет сохранена в аккаунте.',
-  'Your completed loop will be saved and the enclosed zone will be captured.':
-      'Замкнутая поездка будет сохранена, а территория внутри неё — захвачена.',
+  'Your ride will be saved. You’ll claim all land inside your loop, including territory held by other riders.':
+      'Поездка сохранится. Вы захватите всю землю внутри маршрута, включая территории других велосипедистов.',
   'Return to your starting point after riding at least 300 m to capture this territory.':
       'Вернитесь в точку старта, проехав не менее 300 м, чтобы захватить территорию.',
   'The final GPS point was outside the capture zone. Move closer to your start and try again.':

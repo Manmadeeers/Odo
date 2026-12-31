@@ -5,10 +5,11 @@ Odo hosts Valhalla for bicycle routing and Photon for destination search.
 
 ## Run locally
 
-Start PostgreSQL, Mailpit, Valhalla, and Photon from the repository root:
+For the API and web app in containers, follow the [local Compose guide](../README.md#local-development).
+To run Nest on the host instead, start just the supporting services from the repository root:
 
 ```bash
-docker compose up -d
+docker compose up -d db mailpit valhalla photon
 ```
 
 On its first start, Valhalla downloads the Belarus OpenStreetMap extract and
@@ -248,7 +249,8 @@ additional data and rebuild its routing graph.
 The Photon service imports the [Belarus JSON extract](https://download1.graphhopper.com/public/europe/belarus/index.html)
 on first start. It indexes Russian, Belarusian, and English names together
 in the persistent `photon_data` volume. The first import takes several minutes.
-Allow for a 3 GiB Java heap during import plus native memory and disk cache.
+Local Compose limits Photon to 2 GiB and sets `PHOTON_IMPORT_HEAP=1g`.
+The image defaults to a 3 GiB import heap when that variable is unset.
 The running search service uses a 1 GiB heap limit and reuses the index on restart.
 Existing local installations should set `PHOTON_URL=http://127.0.0.1:2322` in
 `Api/.env` and restart the API. Production Compose uses `http://photon:2322`

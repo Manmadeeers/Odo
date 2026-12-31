@@ -6,6 +6,7 @@ export interface Territory {
   isOwn: boolean
   color: string
   coordinates: number[][]
+  polygons?: number[][][][]
   areaSquareMeters: number
   capturedAt: string
 }

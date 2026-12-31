@@ -7,12 +7,14 @@ import 'package:latlong2/latlong.dart';
 import '../config/app_config.dart';
 import 'api_exception.dart';
 
+typedef TerritoryPolygon = ({List<LatLng> outer, List<List<LatLng>> holes});
+
 class Territory {
   const Territory({
     required this.ownerName,
     required this.isOwn,
     required this.color,
-    required this.points,
+    required this.polygons,
     required this.areaSquareMeters,
     required this.capturedAt,
   });
@@ -20,18 +22,15 @@ class Territory {
   final String ownerName;
   final bool isOwn;
   final Color color;
-  final List<LatLng> points;
+  final List<TerritoryPolygon> polygons;
   final int areaSquareMeters;
   final DateTime capturedAt;
 
-  factory Territory.fromJson(Map<String, dynamic> json) {
-    final color = json['color'] as String;
-    final coordinates = json['coordinates'] as List;
-    if (!RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(color) ||
-        coordinates.length < 3) {
+  static List<LatLng> _ring(List coordinates) {
+    if (coordinates.length < 3) {
       throw const FormatException('Invalid territory');
     }
-    final points = coordinates
+    return coordinates
         .map((pair) {
           if (pair case [
             num longitude,
@@ -42,11 +41,29 @@ class Territory {
           throw const FormatException('Invalid territory coordinates');
         })
         .toList(growable: false);
+  }
+
+  factory Territory.fromJson(Map<String, dynamic> json) {
+    final color = json['color'] as String;
+    final parts =
+        json['polygons'] as List? ??
+        [
+          [json['coordinates']],
+        ];
+    if (!RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(color) || parts.isEmpty) {
+      throw const FormatException('Invalid territory');
+    }
     return Territory(
       ownerName: json['ownerName'] as String,
       isOwn: json['isOwn'] as bool,
       color: Color(int.parse('ff${color.substring(1)}', radix: 16)),
-      points: points,
+      polygons: [
+        for (final rings in parts.cast<List>())
+          (
+            outer: _ring(rings.first as List),
+            holes: rings.skip(1).cast<List>().map(_ring).toList(),
+          ),
+      ],
       areaSquareMeters: json['areaSquareMeters'] as int,
       capturedAt: DateTime.parse(json['capturedAt'] as String),
     );

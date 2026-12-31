@@ -38,7 +38,7 @@ void main() {
     'requests authenticated map data and converts longitude-first points',
     () async {
       final zones = await http.runWithClient(
-          () => TerritoriesApi.list('token'),
+        () => TerritoriesApi.list('token'),
         () => MockClient((request) async {
           expect(request.method, 'GET');
           expect(request.url.path, '/territories');
@@ -53,12 +53,61 @@ void main() {
           );
         }),
       );
-      expect(zones.single.points.first, const LatLng(53.9, 27.55));
+      expect(
+        zones.single.polygons.single.outer.first,
+        const LatLng(53.9, 27.55),
+      );
       expect(zones.single.color, const Color(0xff23653d));
       expect(zones.single.ownerName, 'Иван');
       expect(zones.single.capturedAt, DateTime.utc(2026, 12, 20, 14));
     },
   );
+
+  testWidgets('renders split territory and excludes recaptured holes', (
+    tester,
+  ) async {
+    const hole = [
+      [27.552, 53.902],
+      [27.554, 53.902],
+      [27.554, 53.904],
+      [27.552, 53.904],
+      [27.552, 53.902],
+    ];
+    final zone = Territory.fromJson({
+      ...capture,
+      'polygons': [
+        [capture['coordinates'], hole],
+        [
+          [
+            [27.58, 53.90],
+            [27.59, 53.90],
+            [27.59, 53.91],
+            [27.58, 53.91],
+            [27.58, 53.90],
+          ],
+        ],
+      ],
+    });
+    await tester.pumpWidget(view(() async => [zone]));
+    await tester.pumpAndSettle();
+    final layer = find.byType(PolygonLayer<Territory>);
+    final parts = tester.widget<PolygonLayer<Territory>>(layer).polygons;
+    expect(parts, hasLength(2));
+    expect(
+      parts.first.holePointsList!.single.first,
+      const LatLng(53.902, 27.552),
+    );
+    expect(parts.last.hitValue, zone);
+    final camera = MapCamera.of(tester.element(layer));
+    expect(camera.visibleBounds.contains(parts.last.points.first), isTrue);
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(FlutterMap)) +
+          camera.latLngToScreenOffset(const LatLng(53.903, 27.553)),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('Иван'), findsNothing);
+  });
 
   test('preserves unauthorized status for session refresh', () async {
     await expectLater(
@@ -93,8 +142,14 @@ void main() {
     );
     final map = find.byType(FlutterMap);
     final camera = MapCamera.of(tester.element(layer));
-    expect(camera.visibleBounds.contains(own.points.last), isTrue);
-    expect(camera.visibleBounds.contains(other.points.first), isTrue);
+    expect(
+      camera.visibleBounds.contains(own.polygons.single.outer.last),
+      isTrue,
+    );
+    expect(
+      camera.visibleBounds.contains(other.polygons.single.outer.first),
+      isTrue,
+    );
     await tester.tapAt(
       tester.getTopLeft(map) +
           camera.latLngToScreenOffset(const LatLng(53.905, 27.555)),
